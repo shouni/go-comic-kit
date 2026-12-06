@@ -187,14 +187,7 @@ func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.Man
 	slog.InfoContext(ctx, "Starting batch page composition",
 		"pages", len(targets), "chapter", opts.ChapterID, "concurrency", pg.maxConcurrency)
 
-	single := ports.GenerateOptions{
-		Seed:        opts.Seed,
-		Model:       opts.Model,
-		StyleMode:   opts.StyleMode,
-		AspectRatio: opts.AspectRatio,
-		ImageSize:   opts.ImageSize,
-		OutputDir:   opts.OutputDir,
-	}
+	single := itemOptions(opts)
 	artifacts, errs := runBatch(ctx, pg.maxConcurrency, targets,
 		func(ctx context.Context, page int) (*comic.PageArtifact, error) {
 			artifact, err := pg.renderPage(ctx, state, page, single)

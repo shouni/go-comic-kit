@@ -60,4 +60,6 @@ For images, `PanelPromptData.SubjectIDs` and `PagePromptData.CharacterFile` / `P
 | `AIClient` | The `gemini.Generator` used for both script and image generation (shared by design sheets, panels and pages) |
 | `Characters` | `*comic.Characters` (go-character-kit's `characters.json`) |
 
-The `*ports.Operations` returned by `workflow.New` **needs no cleanup**. Reference images are resolved per call (`gs://` passed as a URI, http(s) fetched) with no cache and no background goroutine (a `Close() error` call used to be required).
+`Characters` is required by `workflow.New` and not read by `workflow.NewKit`, which takes the roster per `Kit.Operations` call instead (one Kit, one call guard, any number of rosters).
+
+The `*ports.Operations` returned by `workflow.New` / `Kit.Operations` **needs no cleanup**. Reference images are resolved per call (`gs://` passed as a URI, http(s) fetched) with no cache and no background goroutine (a `Close() error` call used to be required).

@@ -119,6 +119,14 @@ _, _ = store.Save(ctx, writer, state, outDir)
 
 Regeneration examples: `ops.Panel.GeneratePanel(ctx, state, "ch01-p03", ports.GenerateOptions{Seed: &newSeed})` (re-roll the seed), `ports.GenerateOptions{EditPrompt: "make the expression a smile"}` (partial edit of the existing image).
 
+**A roster that changes while the service runs.** The character roster is bound into the operations, so following a reloaded `characters.json` means building them again. Build a `workflow.Kit` once and call `kit.Operations(characters)` per roster: every set built from one Kit shares the AI call guard (spacing, time limit) and the deduplication, whereas each `workflow.New` call starts its own. `workflow.New` is exactly `NewKit` followed by `Operations`.
+
+```go
+kit, err := workflow.NewKit(args) // args.Characters is not read here
+// ... on start and after every reload:
+ops, err := kit.Operations(currentRoster)
+```
+
 ---
 
 ## 📚 Documentation

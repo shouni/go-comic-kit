@@ -119,6 +119,14 @@ _, _ = store.Save(ctx, writer, state, outDir)
 
 再生成の例: `ops.Panel.GeneratePanel(ctx, state, "ch01-p03", ports.GenerateOptions{Seed: &newSeed})`（シード振り直し）、`ports.GenerateOptions{EditPrompt: "表情を笑顔に変える"}`（既存画像の部分編集）。
 
+**稼働中に変わるロスター。** キャラクターのロスターは各操作に組み込まれるので、再読み込みした `characters.json` に追従するには操作を組み直します。`workflow.Kit` を一度だけ作り、ロスターごとに `kit.Operations(characters)` を呼んでください。同じ Kit から作った操作はすべて AI 呼び出しのガード（間隔・時間上限）と重複排除を共有します。`workflow.New` を呼ぶたびにガードは別々に作られます。`workflow.New` は `NewKit` のあとに `Operations` を呼ぶのと同じです。
+
+```go
+kit, err := workflow.NewKit(args) // ここでは args.Characters を読まない
+// ... 起動時と再読み込みのたびに:
+ops, err := kit.Operations(currentRoster)
+```
+
 ---
 
 ## 📚 ドキュメント

@@ -164,14 +164,7 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 	slog.InfoContext(ctx, "Starting batch panel generation",
 		"panels", len(targets), "chapter", opts.ChapterID, "concurrency", pr.maxConcurrency)
 
-	single := ports.GenerateOptions{
-		Seed:        opts.Seed,
-		Model:       opts.Model,
-		StyleMode:   opts.StyleMode,
-		AspectRatio: opts.AspectRatio,
-		ImageSize:   opts.ImageSize,
-		OutputDir:   opts.OutputDir,
-	}
+	single := itemOptions(opts)
 	records, errs := runBatch(ctx, pr.maxConcurrency, targets,
 		func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
 			panel := &state.Panels[index]
