@@ -34,17 +34,31 @@ const (
 	pageFileBaseName = "comic_page"
 )
 
-// StatePath returns the path of the state document (comic_state.json).
+// StateLocation returns the path of the state document (comic_state.json).
 // baseDir may be a local path or a gs:// URI.
-func StatePath(baseDir string) (string, error) {
-	return remoteio.Join(baseDir, DefaultStateJSON), nil
+func StateLocation(baseDir string) string {
+	return remoteio.Join(baseDir, DefaultStateJSON)
 }
 
-// PanelImagePath returns the path of a panel image.
+// StatePath returns StateLocation(baseDir) and a nil error.
+//
+// Deprecated: The error is always nil; use StateLocation. Removed in v2.
+func StatePath(baseDir string) (string, error) {
+	return StateLocation(baseDir), nil
+}
+
+// PanelImageLocation returns the path of a panel image.
 // The path is stable for a panel ID, so a regeneration overwrites the same location.
-func PanelImagePath(baseDir, panelID, extension string) (string, error) {
+func PanelImageLocation(baseDir, panelID, extension string) string {
 	fileName := panelFilePrefix + SanitizeFileName(panelID) + extension
-	return remoteio.Join(baseDir, path.Join(DefaultImageDir, fileName)), nil
+	return remoteio.Join(baseDir, path.Join(DefaultImageDir, fileName))
+}
+
+// PanelImagePath returns PanelImageLocation(baseDir, panelID, extension) and a nil error.
+//
+// Deprecated: The error is always nil; use PanelImageLocation. Removed in v2.
+func PanelImagePath(baseDir, panelID, extension string) (string, error) {
+	return PanelImageLocation(baseDir, panelID, extension), nil
 }
 
 // PageImagePath returns the path of a page image (images/comic_page_{page}{extension}).
@@ -58,25 +72,33 @@ func PageImagePath(baseDir string, page int, extension string) (string, error) {
 	return remoteio.IndexedPath(base, page)
 }
 
-// DesignSheetPath returns the path of a design sheet
+// DesignSheetLocation returns the path of a design sheet
 // (character/{tag}/{jobID}.ext). The tag is built from the combination of character IDs.
 // Repeated generations for the same character are kept per jobID as history rather than
 // overwriting one another.
-func DesignSheetPath(baseDir string, characterIDs []string, jobID, extension string) (string, error) {
+func DesignSheetLocation(baseDir string, characterIDs []string, jobID, extension string) string {
 	relative := path.Join(CharacterDesignDir, DesignFileTag(characterIDs), SanitizeFileName(jobID)+extension)
-	return remoteio.Join(baseDir, relative), nil
+	return remoteio.Join(baseDir, relative)
+}
+
+// DesignSheetPath returns DesignSheetLocation(baseDir, characterIDs, jobID, extension)
+// and a nil error.
+//
+// Deprecated: The error is always nil; use DesignSheetLocation. Removed in v2.
+func DesignSheetPath(baseDir string, characterIDs []string, jobID, extension string) (string, error) {
+	return DesignSheetLocation(baseDir, characterIDs, jobID, extension), nil
 }
 
 // DesignSheetJobID extracts the generation job ID from an object URI under
-// CharacterDesignPrefix. A URI not directly under that prefix, or one with an
+// CharacterDesignLocation. A URI not directly under that prefix, or one with an
 // intermediate level, yields ("", false).
 //
-// It is the inverse of DesignSheetPath. With only the builder exposed, a lister has to
+// It is the inverse of DesignSheetLocation. With only the builder exposed, a lister has to
 // reverse-engineer the "file name is {jobID}{extension}" convention on its own, and
 // when the naming changes here, the caller's listing turns empty without any error
 // (a consumer actually had it written that way).
 //
-// The ID returned is the one after SanitizeFileName. DesignSheetPath saves it in that
+// The ID returned is the one after SanitizeFileName. DesignSheetLocation saves it in that
 // form, so the original string cannot be recovered.
 func DesignSheetJobID(prefix, uri string) (string, bool) {
 	prefix = strings.TrimSuffix(prefix, "/")
@@ -91,11 +113,18 @@ func DesignSheetJobID(prefix, uri string) (string, bool) {
 	return strings.TrimSuffix(name, path.Ext(name)), true
 }
 
-// CharacterDesignPrefix returns the URI of the directory holding one character's design
+// CharacterDesignLocation returns the URI of the directory holding one character's design
 // sheets, with a trailing slash. It is the prefix key a consumer uses to list or delete
 // the generation history.
+func CharacterDesignLocation(baseDir, characterID string) string {
+	return remoteio.Join(baseDir, path.Join(CharacterDesignDir, SanitizeFileName(characterID))) + "/"
+}
+
+// CharacterDesignPrefix returns CharacterDesignLocation(baseDir, characterID) and a nil error.
+//
+// Deprecated: The error is always nil; use CharacterDesignLocation. Removed in v2.
 func CharacterDesignPrefix(baseDir, characterID string) (string, error) {
-	return remoteio.Join(baseDir, path.Join(CharacterDesignDir, SanitizeFileName(characterID))) + "/", nil
+	return CharacterDesignLocation(baseDir, characterID), nil
 }
 
 // maxDesignFileTagBytes is the maximum byte length of the character tag embedded in a

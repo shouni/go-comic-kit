@@ -48,6 +48,10 @@
 * **🎬 カット表からキーフレーム**
   `ImportShotList` は、呼び出し側が書いたカット表（カット ID、ショット、場所、絵の内容、登場人物）を、テキスト生成なしで1カット1パネルの単独静止画の state にします。パネルは通常のパネル操作で描くので、キャラクターの一貫性・シード・再生成はそのまま使えます。プロンプト実装には state の用途と比率が渡るので、漫画のコマではなく全面の静止画として指示できます。この state にページはありません（[詳細](docs/schema.md#keyframes-purpose-keyframes)）。
 
+* **📜 書いた台本をページ割りごと取り込む**
+  `ImportScript` は、kit の外で書かれた漫画の台本一式（章・ページ・段・コマ。コマごとにショット、場所、登場人物、セリフ）を、テキスト生成なしでページ割りと段組みごと記録します。段はコマを相対幅（例：6:4）で並べ、各コマは自分の枠にいちばん近い比率で描くので、ページに置くときの切り落としはわずかです。生成した台本も、章を書いた時点で同じように段組みが決まります（[詳細](docs/schema.md#page-layouts)）。
+  ページは画像モデルに組ませる代わりに、コードで組むこともできます（`PageComposition: "layout"`）。コマを枠に合わせて切り抜き、枠線を引き、吹き出し・ナレーション枠・歌詞の帯で写植します。AI 呼び出しはないので、台本を直したページの写植のやり直しは無料です。フォントは呼び出し側が渡します（`workflow.Args.LetteringFont`）（[詳細](docs/schema.md#page-composition)）。
+
 * **🔂 AI 呼び出しの重複排除**
   同一内容のテキスト/画像生成リクエストの同時実行は `singleflight` で1回の API 呼び出しにまとめられます（Cloud Tasks の at-least-once 配信やリトライ対策）。対象はプロセス内の in-flight のみで、恒久的な冪等性は `GenerationRecord` を用いたアプリ側の判断で行います。
 
@@ -66,7 +70,8 @@ go-comic-kit/
 ├── asset/                 # 【配置規約】成果物の配置パスを決める唯一の場所。
 └── internal/
     ├── operations/        # 【実行実体】Outline/Chapter/Design/Panel/Page の具体的なプロセス実装。
-    └── layout/            # 【定数】アスペクト比・画像サイズの定義と正規化。
+    ├── layout/            # 【定数】アスペクト比・画像サイズの定義と正規化。
+    └── lettering/         # 【写植】既定の Letterer。コードで組むページの吹き出し・ナレーション枠・歌詞の帯。
 ```
 
 `internal/` 配下は `workflow` からしか使われない実装の詳細です。将来これらへの直接アクセスが必要な消費側が現れた場合は、パッケージを `internal/` の外へ移動するだけで公開できます。
@@ -140,6 +145,7 @@ ops, err := kit.Operations(currentRoster)
 | [設定と差し替え (Config / DI)](docs/configuration.md) | `ports.Config`、プロンプトの DI、`workflow.Args` の依存 |
 | [操作セット (Operations)](docs/operations.md) | 各操作（カット表の取り込みを含む）と一括生成、呼び出し単位の上書き、エラーの分類 |
 | [成果物の配置 (asset)](docs/assets.md) | 保存パスの規約とファイル名の生成 |
+| [非推奨 (Deprecations)](docs/deprecations.md) | v1 で非推奨にした名前と置き換え先、v2 で削除するもの |
 
 ---
 

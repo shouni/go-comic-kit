@@ -48,6 +48,10 @@ It keeps every piece of state of one work in a single state document (`MangaStat
 * **🎬 Keyframes from a shot list**
   `ImportShotList` turns a shot list you wrote (cut ID, shot, setting, what the still shows, who appears) into a state of standalone stills, one panel per cut, without any text generation. The panels are then drawn with the same panel operations, so character consistency, seeds and regeneration all carry over; the prompt implementation is told the state's purpose and ratio, so it can word a full-frame still instead of a comic panel. Such a state has no pages ([details](docs/schema.md#keyframes-purpose-keyframes)).
 
+* **📜 A script you wrote, pages included**
+  `ImportScript` takes a whole comic script written outside the kit (chapters, pages, tiers and panels, with shot, setting, characters and dialogue) and records it without any text generation, page breaks and tier layouts included. Each tier lists its panels with relative widths (a 6:4 tier, say), and every panel is drawn at the image ratio nearest its slot, so placing it on the page crops very little. A generated script gets a planned layout the same way when its chapter is written ([details](docs/schema.md#page-layouts)).
+  Pages can also be laid out in code instead of by the image model (`PageComposition: "layout"`): panels are cropped into their slots, framed and lettered with balloons, captions and lyric bands, with no AI call, so a script edit re-letters a page for free. The font is the caller's (`workflow.Args.LetteringFont`) ([details](docs/schema.md#page-composition)).
+
 * **🔂 Deduplicated AI calls**
   Concurrent identical text/image generation requests are collapsed into one API call by `singleflight` (against Cloud Tasks' at-least-once delivery and retries). Only in-flight calls within the process are covered; durable idempotency is the app's decision, made with `GenerationRecord`.
 
@@ -66,7 +70,8 @@ go-comic-kit/
 ├── asset/                 # [Placement rules] The one place that decides artifact paths.
 └── internal/
     ├── operations/        # [Implementations] The concrete Outline/Chapter/Design/Panel/Page processes.
-    └── layout/            # [Constants] Aspect ratio and image size definitions and normalization.
+    ├── layout/            # [Constants] Aspect ratio and image size definitions and normalization.
+    └── lettering/         # [Lettering] The default Letterer: balloons, captions and lyric bands for code-laid pages.
 ```
 
 Everything under `internal/` is an implementation detail used only by `workflow`. If a consumer ever needs direct access to them, a package can be made public just by moving it out of `internal/`.
@@ -140,6 +145,7 @@ ops, err := kit.Operations(currentRoster)
 | [Configuration and DI (Config / DI)](docs/configuration.md) | `ports.Config`, prompt DI, the dependencies in `workflow.Args` |
 | [Operation set (Operations)](docs/operations.md) | The operations (including shot list import) and batch generation, per-call overrides, error classification |
 | [Artifact placement (asset)](docs/assets.md) | Save path conventions and file name generation |
+| [Deprecations](docs/deprecations.md) | Names deprecated in v1, their replacements, and what v2 removes |
 
 ---
 

@@ -84,14 +84,9 @@ func Save(ctx context.Context, writer remoteio.Writer, state *comic.MangaState, 
 		return "", fmt.Errorf("%w: state is nil", ports.ErrInvalidRequest)
 	}
 
-	statePath, err := asset.StatePath(outputDir)
-	if err != nil {
-		return "", fmt.Errorf("%w: build state path: %w", ports.ErrInvalidRequest, err)
-	}
+	statePath := asset.StateLocation(outputDir)
 
-	// Building the path fails on the caller's argument (outputDir), which a retry does not
-	// fix, so it is ErrInvalidRequest; the save itself usually fails transiently, so it is
-	// ErrGeneration. The same split as renderImage.
+	// The save usually fails transiently, so it is ErrGeneration, the same as renderImage.
 	// FormatNilSliceAsNull matches v1's output (a nil slice is null). v2 defaults to [],
 	// which is easier for consumers, but changing the format from already saved states as
 	// a side effect of moving to json/v2 is not wanted, so it is pinned.

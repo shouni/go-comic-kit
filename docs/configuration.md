@@ -24,7 +24,7 @@ Per-call values are validated by each operation before it runs, returning `ErrIn
 | --- | --- | --- |
 | `Model` | `OutlineRequest` / `ChapterScriptOptions` / `GenerateOptions` / `BatchOptions` / `DesignSheetRequest` | **Required** (empty is `ErrInvalidRequest`) |
 | `StyleMode` | `GenerateOptions` / `BatchOptions` / `DesignSheetRequest` | Empty means the prompt implementation's default |
-| `AspectRatio` | Same as above | Empty means `3:4`. **Keep it the same** for panels, pages and sheets; otherwise the drift suppression from reference images is silently disabled |
+| `AspectRatio` | Same as above | Empty means `3:4`. **Keep it the same** for panels, pages and sheets; otherwise the drift suppression from reference images is silently disabled. Accepted: `1:1 3:4 9:16 16:9 2:3 3:2 4:3 4:5 5:4 21:9` (every ratio the Gemini image models draw). A panel on a page with a recorded layout is drawn at the ratio nearest its slot; its character reference falls back to the ratio-agnostic one when none matches |
 | `ImageSize` | Same as above | Empty means 1K for panels and 2K for pages and sheets |
 | `CharacterIDs` | `OutlineRequest` | Empty means every defined character. Recorded as `MangaState.Cast` and applied to every chapter script. An undefined ID is `ErrInvalidRequest` |
 | `Lang` | `OutlineRequest` | Recorded as `MangaState.Lang` and handed to the outline, chapter and page prompt implementations. The kit does not interpret it |
@@ -45,6 +45,8 @@ The prompts of all five operations are injected through `workflow.Args`. **All f
 
 **The kit holding no prompts at all is deliberate.** Even structural instructions — the order matching the reference images, the panel count, the reading order — are refined differently per work. Keeping them in the kit would require a kit release for every one-character change to a prompt, so, like model names and art direction, the policy is unified on **the app owning them**. On the consuming side, set up a layer such as `internal/adapters/prompts` and gather prompt assembly there.
 
+A `PanelPrompt` may also implement `ports.PanelEditPrompter`: a panel edit is then built with `BuildPanelEditFor(*PanelEditPromptData)`, which carries the panel, the work's `Purpose`, the ratio and the style besides the instruction, so an edit of a keyframe still is not worded as a manga panel. Without it the kit calls `BuildPanelEdit(editPrompt)` as before (v2 folds the two, see [Deprecations](deprecations.md)).
+
 `GenerateOptions.PromptOverride` replaces **only the body** per call (the implementation's system instruction and negative prompt remain).
 
 ### ⚠️ Reference image numbers
@@ -59,6 +61,9 @@ For images, `PanelPromptData.SubjectIDs` and `PagePromptData.CharacterFile` / `P
 | `Reader` / `Writer` | `ports.ContentReader` / `remoteio.Writer` (reading the manuscript, saving artifacts) |
 | `AIClient` | The `gemini.Generator` used for both script and image generation (shared by design sheets, panels and pages) |
 | `Characters` | `*comic.Characters` (go-character-kit's `characters.json`) |
+| `LetteringFont` | Optional font bytes (TrueType / OpenType) for the default Letterer of pages laid out in code (`PageComposition: "layout"`). The kit embeds no font; a font that does not parse fails `NewKit`. Pass a static weight (a Bold or Medium `.otf` / `.ttf`): a variable font is drawn at its default instance, which for some families is the hairline Thin Without it (and without `Letterer`) only model-composed pages work |
+| `Letterer` | Optional `ports.Letterer` replacing the default one |
+| `PanelWeigher` | Optional `ports.PanelWeigher`: how much area a panel wants when a page's tier layout is planned (wide shots, shouts and scene changes more, silent close-ups less). The kit holds the geometry, the app the vocabulary of shots; nil weighs every panel 1.0 |
 
 `Characters` is required by `workflow.New` and not read by `workflow.NewKit`, which takes the roster per `Kit.Operations` call instead (one Kit, one call guard, any number of rosters).
 

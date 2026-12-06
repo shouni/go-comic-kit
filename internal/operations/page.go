@@ -2,11 +2,9 @@ package operations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"time"
 
 	"github.com/shouni/go-comic-kit/comic"
 
@@ -26,6 +24,9 @@ type PageImageRunner struct {
 	writer         remoteio.Writer
 	maxConcurrency int
 	cacheControl   string
+	weigher        ports.PanelWeigher
+	reader         ports.ContentReader
+	letterer       ports.Letterer
 }
 
 var _ ports.PageImageComposer = (*PageImageRunner)(nil)
@@ -42,6 +43,12 @@ type PageImageRunnerArgs struct {
 	MaxConcurrency int
 	// CacheControl is the Cache-Control used when saving (ports.Config.CacheControl).
 	CacheControl string
+	// Weigher plans a layout for a page that has none recorded (nil weighs every panel 1.0).
+	Weigher ports.PanelWeigher
+	// Reader reads the drawn panels of a page laid out in code (comic.PageCompositionLayout).
+	Reader ports.ContentReader
+	// Letterer letters a page laid out in code. Without one, such a page is ErrInvalidRequest.
+	Letterer ports.Letterer
 }
 
 // NewPageImageRunner initializes the runner with its dependencies injected.
@@ -56,6 +63,9 @@ func NewPageImageRunner(args PageImageRunnerArgs) *PageImageRunner {
 		writer:         args.Writer,
 		maxConcurrency: args.MaxConcurrency,
 		cacheControl:   args.CacheControl,
+		weigher:        args.Weigher,
+		reader:         args.Reader,
+		letterer:       args.Letterer,
 	}
 }
 
@@ -73,6 +83,7 @@ func (pg *PageImageRunner) ComposePage(ctx context.Context, state *comic.MangaSt
 	if err := requireComic(state); err != nil {
 		return nil, err
 	}
+	recordLaidLayouts(state, pg.weigher, []int{page})
 
 	artifact, err := pg.renderPage(ctx, state, page, opts)
 	if err != nil {
@@ -102,6 +113,9 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 	if err != nil {
 		return nil, err
 	}
+	if state.LaysOutPages() {
+		return pg.layPage(ctx, state, page, panels, opts, aspectRatio, imageSize)
+	}
 
 	existing := state.PageArtifactByNumber(page)
 	var prevGeneration *comic.GenerationRecord
@@ -110,7 +124,8 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 	}
 	seed := resolveSeedChain(opts.Seed, prevGeneration, pg.characters, panels[0].Characters)
 
-	set, images, err := pg.buildRequest(ctx, page, panels, existing, opts, aspectRatio, state.Lang)
+	pageLayout := layoutForPage(state, pg.weigher, page, panels)
+	set, images, err := pg.buildRequest(ctx, page, panels, existing, opts, aspectRatio, state.Lang, &pageLayout)
 	if err != nil {
 		return nil, err
 	}
@@ -183,35 +198,24 @@ func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.Man
 	if len(targets) == 0 {
 		return state, nil
 	}
-
-	slog.InfoContext(ctx, "Starting batch page composition",
-		"pages", len(targets), "chapter", opts.ChapterID, "concurrency", pg.maxConcurrency)
+	// Recorded before the parallel part, which only reads the state.
+	recordLaidLayouts(state, pg.weigher, targets)
 
 	single := itemOptions(opts)
-	artifacts, errs := runBatch(ctx, pg.maxConcurrency, targets,
-		func(ctx context.Context, page int) (*comic.PageArtifact, error) {
+	return runBatchJob(ctx, state, batchJob[*comic.PageArtifact]{
+		what:           "page",
+		chapterID:      opts.ChapterID,
+		maxConcurrency: pg.maxConcurrency,
+		targets:        targets,
+		render: func(ctx context.Context, page int) (*comic.PageArtifact, error) {
 			artifact, err := pg.renderPage(ctx, state, page, single)
 			if err != nil {
 				return nil, fmt.Errorf("page %d: %w", page, err)
 			}
 			return artifact, nil
-		})
-
-	applied := 0
-	for _, artifact := range artifacts {
-		if artifact == nil {
-			continue
-		}
-		state.SetPageArtifact(*artifact)
-		applied++
-	}
-	if applied > 0 {
-		state.UpdatedAt = time.Now().UTC()
-	}
-
-	slog.InfoContext(ctx, "Batch page composition completed",
-		"succeeded", applied, "failed", len(targets)-applied)
-	return state, errors.Join(errs...)
+		},
+		apply: func(_ int, artifact *comic.PageArtifact) { state.SetPageArtifact(*artifact) },
+	})
 }
 
 // uniquePageNumbers returns the page numbers appearing in the panels, without duplicates, in ascending order.
@@ -232,7 +236,7 @@ func uniquePageNumbers(panels []comic.Panel) []int {
 // buildRequest builds the prompt set and reference images for either edit mode or page
 // composition. Assembling the prompt text is left to the ports.PagePrompt
 // implementation; this only conveys "which image was attached at which position".
-func (pg *PageImageRunner) buildRequest(ctx context.Context, page int, panels []comic.Panel, existing *comic.PageArtifact, opts ports.GenerateOptions, aspectRatio, lang string) (promptSet, []string, error) {
+func (pg *PageImageRunner) buildRequest(ctx context.Context, page int, panels []comic.Panel, existing *comic.PageArtifact, opts ports.GenerateOptions, aspectRatio, lang string, pageLayout *comic.PageLayout) (promptSet, []string, error) {
 	if opts.EditPrompt != "" {
 		if existing == nil || existing.Generation == nil || existing.Generation.ImageURL == "" {
 			return promptSet{}, nil, fmt.Errorf("%w: page %d has no composed image to edit", ports.ErrInvalidRequest, page)
@@ -253,6 +257,7 @@ func (pg *PageImageRunner) buildRequest(ctx context.Context, page int, panels []
 		StyleMode:     opts.StyleMode,
 		Lang:          lang,
 		AspectRatio:   aspectRatio,
+		Layout:        pageLayout,
 	}))
 	if err != nil {
 		return promptSet{}, nil, err
@@ -354,6 +359,17 @@ func capPageCharacterRefs(ctx context.Context, refs []pageCharacterRef) []pageCh
 		_, ok := dropped[ref.id]
 		return ok
 	})
+}
+
+// recordLaidLayouts records a planned layout for each page of a code-laid work that has
+// none (a generated work made before layouts were recorded, switched to code-laid pages),
+// so the page image and the state agree on where each panel went. A model-composed page's
+// planned layout is not recorded: its panels were drawn at the page ratio, and a recorded
+// layout would draw the next regenerated panel at its slot's shape instead.
+func recordLaidLayouts(state *comic.MangaState, weigher ports.PanelWeigher, pages []int) {
+	if state.LaysOutPages() {
+		planMissingLayouts(state, weigher, pages)
+	}
 }
 
 // requireComic refuses a state that has no pages to compose: a missing one, or a set of

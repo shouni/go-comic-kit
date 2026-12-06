@@ -2,12 +2,10 @@ package operations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/shouni/go-comic-kit/comic"
 
@@ -72,7 +70,7 @@ func (pr *PanelImageRunner) GeneratePanel(ctx context.Context, state *comic.Mang
 		return nil, fmt.Errorf("%w: panel %q", ports.ErrNotFound, panelID)
 	}
 
-	record, err := pr.renderPanel(ctx, panel, state.Purpose, opts)
+	record, err := pr.renderPanel(ctx, state, panel, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -82,19 +80,23 @@ func (pr *PanelImageRunner) GeneratePanel(ctx context.Context, state *comic.Mang
 }
 
 // renderPanel generates and saves one panel's image and returns its generation record.
-// purpose is the state's (MangaState.Purpose), handed to the prompt implementation.
-// It only reads panel and never writes to it, so it can be called in parallel for
-// different targets (the caller alone applies the record; see GenerateAllPanels).
-func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel, purpose string, opts ports.GenerateOptions) (*comic.GenerationRecord, error) {
+// It only reads state and panel and never writes to them, so it can be called in parallel
+// for different targets (the caller alone applies the record; see GenerateAllPanels).
+//
+// The requested ratio is the page's. A panel whose page has a recorded layout is drawn at
+// the accepted ratio nearest its slot instead (panelAspectRatio), so the page loses only a
+// thin strip when the panel is cropped into place.
+func (pr *PanelImageRunner) renderPanel(ctx context.Context, state *comic.MangaState, panel *comic.Panel, opts ports.GenerateOptions) (*comic.GenerationRecord, error) {
 	panelID := panel.ID
 
 	if err := requireModel(opts.Model, "panel image"); err != nil {
 		return nil, err
 	}
-	aspectRatio, err := resolveAspectRatio(opts.AspectRatio, layout.DefaultAspectRatio)
+	pageRatio, err := resolveAspectRatio(opts.AspectRatio, layout.DefaultAspectRatio)
 	if err != nil {
 		return nil, err
 	}
+	aspectRatio := panelAspectRatio(state, panelID, pageRatio)
 	imageSize, err := resolveImageSize(opts.ImageSize, layout.ImageSize1K)
 	if err != nil {
 		return nil, err
@@ -102,7 +104,7 @@ func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel,
 
 	seed := resolveSeedChain(opts.Seed, panel.Generation, pr.characters, panel.Characters)
 
-	set, images, err := pr.buildRequest(ctx, panel, opts, aspectRatio, purpose)
+	set, images, err := pr.buildRequest(ctx, state, panel, opts, aspectRatio)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +127,7 @@ func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel,
 		Images:         images,
 		CacheControl:   pr.cacheControl,
 		PathFor: func(mimeType string) (string, error) {
-			return asset.PanelImagePath(opts.OutputDir, panelID, imagegen.ExtensionByMIMEType(mimeType))
+			return asset.PanelImageLocation(opts.OutputDir, panelID, imagegen.ExtensionByMIMEType(mimeType)), nil
 		},
 	})
 	if err != nil {
@@ -162,46 +164,48 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 		return state, nil
 	}
 
-	slog.InfoContext(ctx, "Starting batch panel generation",
-		"panels", len(targets), "chapter", opts.ChapterID, "concurrency", pr.maxConcurrency)
-
 	single := itemOptions(opts)
-	records, errs := runBatch(ctx, pr.maxConcurrency, targets,
-		func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
+	return runBatchJob(ctx, state, batchJob[*comic.GenerationRecord]{
+		what:           "panel",
+		chapterID:      opts.ChapterID,
+		maxConcurrency: pr.maxConcurrency,
+		targets:        targets,
+		render: func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
 			panel := &state.Panels[index]
-			record, err := pr.renderPanel(ctx, panel, state.Purpose, single)
+			record, err := pr.renderPanel(ctx, state, panel, single)
 			if err != nil {
 				return nil, fmt.Errorf("panel %q: %w", panel.ID, err)
 			}
 			return record, nil
+		},
+		apply: func(index int, record *comic.GenerationRecord) { state.Panels[index].Generation = record },
+	})
+}
+
+// buildEdit builds an edit prompt, with the panel and the work's purpose when the prompt
+// implementation accepts them (ports.PanelEditPrompter).
+func (pr *PanelImageRunner) buildEdit(state *comic.MangaState, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio string) (string, string, string, error) {
+	if editor, ok := pr.prompt.(ports.PanelEditPrompter); ok {
+		return editor.BuildPanelEditFor(&ports.PanelEditPromptData{
+			EditPrompt:  opts.EditPrompt,
+			Panel:       *panel,
+			Purpose:     state.Purpose,
+			AspectRatio: aspectRatio,
+			StyleMode:   opts.StyleMode,
 		})
-
-	applied := 0
-	for i, index := range targets {
-		if records[i] == nil {
-			continue
-		}
-		state.Panels[index].Generation = records[i]
-		applied++
 	}
-	if applied > 0 {
-		state.UpdatedAt = time.Now().UTC()
-	}
-
-	slog.InfoContext(ctx, "Batch panel generation completed",
-		"succeeded", applied, "failed", len(targets)-applied)
-	return state, errors.Join(errs...)
+	return pr.prompt.BuildPanelEdit(opts.EditPrompt)
 }
 
 // buildRequest builds the prompt set and reference images for either edit mode or
 // normal generation. Assembling the prompt text is left to the ports.PanelPrompt
 // implementation; this only conveys "whose reference images were attached, in what order".
-func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio, purpose string) (promptSet, []string, error) {
+func (pr *PanelImageRunner) buildRequest(ctx context.Context, state *comic.MangaState, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio string) (promptSet, []string, error) {
 	if opts.EditPrompt != "" {
 		if panel.Generation == nil || panel.Generation.ImageURL == "" {
 			return promptSet{}, nil, fmt.Errorf("%w: panel %q has no generated image to edit", ports.ErrInvalidRequest, panel.ID)
 		}
-		set, err := newPromptSet(pr.prompt.BuildPanelEdit(opts.EditPrompt))
+		set, err := newPromptSet(pr.buildEdit(state, panel, opts, aspectRatio))
 		if err != nil {
 			return promptSet{}, nil, err
 		}
@@ -239,13 +243,15 @@ func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel
 	}
 
 	set, err := newPromptSet(pr.prompt.BuildPanel(&ports.PanelPromptData{
-		Panel:       *panel,
-		Characters:  pr.characters,
-		SubjectIDs:  subjectIDs,
-		Sheets:      sheetRefs,
-		StyleMode:   opts.StyleMode,
-		AspectRatio: aspectRatio,
-		Purpose:     purpose,
+		Panel:           *panel,
+		Characters:      pr.characters,
+		SubjectIDs:      subjectIDs,
+		Sheets:          sheetRefs,
+		StyleMode:       opts.StyleMode,
+		AspectRatio:     aspectRatio,
+		Purpose:         state.Purpose,
+		Lang:            state.Lang,
+		PageComposition: state.PageComposition,
 	}))
 	if err != nil {
 		return promptSet{}, nil, err

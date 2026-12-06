@@ -106,7 +106,7 @@ func (dr *DesignSheetRunner) GenerateDesignSheet(ctx context.Context, state *com
 		Images:         imageURIs,
 		CacheControl:   dr.cacheControl,
 		PathFor: func(mimeType string) (string, error) {
-			return asset.DesignSheetPath(req.OutputDir, req.CharacterIDs, req.JobID, imagegen.ExtensionByMIMEType(mimeType))
+			return asset.DesignSheetLocation(req.OutputDir, req.CharacterIDs, req.JobID, imagegen.ExtensionByMIMEType(mimeType)), nil
 		},
 	})
 	if err != nil {

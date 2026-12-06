@@ -8,9 +8,9 @@ import "slices"
 // Calling it after a chapter is generated or regenerated keeps pagination deterministic.
 // A maxPerPage of 0 or less uses DefaultMaxPanelsPerPage.
 //
-// Once pagination changes, existing PageArtifacts no longer match what is on the page,
-// so the records of pages whose panels changed and of pages left with no panels are
-// removed. Records of pages whose composition is unchanged stay, so regenerating one
+// Once pagination changes, existing PageArtifacts and PageLayouts no longer match what is
+// on the page, so the records of pages whose panels changed and of pages left with no
+// panels are removed. Records of pages whose composition is unchanged stay, so regenerating one
 // chapter does not force unrelated page images to be rebuilt.
 func (s *MangaState) Repaginate(maxPerPage int) {
 	if s == nil {
@@ -36,16 +36,17 @@ func (s *MangaState) Repaginate(maxPerPage int) {
 	s.pruneStalePageArtifacts()
 }
 
-// pruneStalePageArtifacts removes the PageArtifacts that no longer match the current panel composition.
+// pruneStalePageArtifacts removes the PageArtifacts and PageLayouts that no longer match
+// the current panel composition.
 func (s *MangaState) pruneStalePageArtifacts() {
-	if len(s.Pages) == 0 {
-		return
-	}
-
 	current := make(map[int][]string)
 	for i := range s.Panels {
 		panel := &s.Panels[i]
 		current[panel.Page] = append(current[panel.Page], panel.ID)
+	}
+	s.pruneStalePageLayouts(current)
+	if len(s.Pages) == 0 {
+		return
 	}
 
 	s.Pages = slices.DeleteFunc(s.Pages, func(artifact PageArtifact) bool {

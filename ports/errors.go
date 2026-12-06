@@ -34,5 +34,8 @@ var (
 	// Model names, art direction, aspect ratio and resolution are per-call values, which
 	// each operation rejects with ErrInvalidRequest before running. If required fields
 	// return to Config, have Validate wrap this with %w.
+	//
+	// Deprecated: Nothing returns it and nothing will in v1; a misconfiguration is reported
+	// by workflow.New / NewKit with a plain error. Removed in v2.
 	ErrConfigInvalid = errors.New("comic: config is invalid")
 )
