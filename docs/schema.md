@@ -17,7 +17,7 @@ type MangaState struct {
 	TextModel    string           // the model that wrote this work's script (record only; set and read by the caller)
 	ImageModel   string           // the model that drew this work's images (record only; set and read by the caller)
 	Cast         []string         // the character IDs this work may use (empty means every defined character)
-	Lang         string           // language of the text drawn on the pages (the kit hands it to the prompts and does not interpret it)
+	Lang         string           // language of the text drawn on the pages (handed to the prompts; read only for the reading direction of code-laid pages)
 	AspectRatio  string           // ratio of this work's panels and pages (record only; the caller passes it back on each image call)
 	Purpose      string           // "" / "comic" (a comic) or "keyframes" (standalone stills imported from a shot list)
 	ScriptSource string           // "" (generated) or "provided" (the caller's script, ImportScript)
@@ -150,6 +150,30 @@ A page's **tier layout** (`PageLayout`) is decided before its panels are drawn a
 * Layouts follow pagination: `Repaginate` and `ReplaceChapterPanels` drop a layout whose panels changed, like a page artifact.
 
 A provided script (`ScriptSource: "provided"`) is never paginated by the kit, and chapter script generation refuses it.
+
+## Page composition
+
+`MangaState.PageComposition` says how a page image is made:
+
+* **`model`** (or empty, the default): the image model composes the page from its panel images, the layout map and the balloons the page prompt asks for. `EditPrompt` edits a composed page.
+* **`layout`**: the kit composes the page in code, with no AI call. Every drawn panel is cropped from the center into the exact rectangle of its slot (`PageLayout.Rects`) on a white page, framed in black, and lettered by a `ports.Letterer`. The page is a PNG at `asset.PageImagePath`, and its `GenerationRecord` has the page ratio and size but no model. Composing it again after a script edit re-letters it without any image call. An `EditPrompt` is refused (there is no image to edit), as is a page with an undrawn panel or a missing Letterer (`ErrInvalidRequest`). A page without a recorded layout gets one planned and **recorded** before it is laid out, so the image and the state agree on where each panel went.
+
+The reading direction comes from `MangaState.Lang` (`comic.ReadsRightToLeft`: empty and `ja` read right to left). It decides which end of a tier holds its first panel and which corner a panel's lettering starts from.
+
+### Lettering (the default Letterer)
+
+`workflow.Args.LetteringFont` hands the kit a font (the kit embeds none) and the kit builds its default Letterer from it; `Args.Letterer` replaces it. Text is set horizontally.
+
+| `DialogueLine.Kind` | Drawn as |
+| --- | --- |
+| `speech` (and empty) | A rounded balloon with a tail toward the speaker's side |
+| `shout` | The same with a heavy outline |
+| `thought` | A rounded balloon trailing two small bubbles |
+| `narration` | A rectangular box |
+| `sfx` | Outlined letters with no frame |
+| `lyric` | A translucent band with no tail across the bottom of the panel |
+
+A speaker's side comes from her `PanelCharacter.Position` when it names one (`left` / `right` / `center`, or 左 / 右 / 中央), otherwise speakers alternate sides starting where reading starts, and one speaker keeps one side within a panel. Frames are placed in dialogue order from the corner where reading starts (top right for Japanese, top left otherwise), never overlap and never leave the panel. Lines wrap at Latin word boundaries and between Japanese characters, with the basic kinsoku rules (no line starts with a closing mark, 、。, ー, ・, a small kana or !?, none ends with an opening bracket). Text starts at a size proportional to the page width and shrinks step by step until everything fits; text that does not fit even at the smallest size is `ErrInvalidRequest` naming the panel, never letters over a border. Characters the font has no glyph for are dropped rather than drawn as boxes.
 
 ## Sung lines
 

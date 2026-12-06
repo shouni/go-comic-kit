@@ -111,6 +111,14 @@ type PanelPromptData struct {
 	// on a page, so an implementation will usually word it differently (no panel border, no
 	// manga framing). The kit does not interpret it.
 	Purpose string
+	// Lang is the work's language (MangaState.Lang), so an implementation can say which
+	// corner reading starts from.
+	Lang string
+	// PageComposition is how the panel's page will be composed (MangaState.PageComposition).
+	// On a page laid out in code (comic.PageCompositionLayout) the lettering is drawn over the
+	// panel itself, so an implementation will usually ask for room for the panel's lines
+	// (Panel.Dialogues) where reading starts.
+	PageComposition string
 }
 
 // PanelSheetRef is one supplementary design sheet attached to a panel generation.

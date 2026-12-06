@@ -50,6 +50,7 @@ It keeps every piece of state of one work in a single state document (`MangaStat
 
 * **📜 A script you wrote, pages included**
   `ImportScript` takes a whole comic script written outside the kit (chapters, pages, tiers and panels, with shot, setting, characters and dialogue) and records it without any text generation, page breaks and tier layouts included. Each tier lists its panels with relative widths (a 6:4 tier, say), and every panel is drawn at the image ratio nearest its slot, so placing it on the page crops very little. A generated script gets a planned layout the same way when its chapter is written ([details](docs/schema.md#page-layouts)).
+  Pages can also be laid out in code instead of by the image model (`PageComposition: "layout"`): panels are cropped into their slots, framed and lettered with balloons, captions and lyric bands, with no AI call, so a script edit re-letters a page for free. The font is the caller's (`workflow.Args.LetteringFont`) ([details](docs/schema.md#page-composition)).
 
 * **🔂 Deduplicated AI calls**
   Concurrent identical text/image generation requests are collapsed into one API call by `singleflight` (against Cloud Tasks' at-least-once delivery and retries). Only in-flight calls within the process are covered; durable idempotency is the app's decision, made with `GenerationRecord`.
@@ -69,7 +70,8 @@ go-comic-kit/
 ├── asset/                 # [Placement rules] The one place that decides artifact paths.
 └── internal/
     ├── operations/        # [Implementations] The concrete Outline/Chapter/Design/Panel/Page processes.
-    └── layout/            # [Constants] Aspect ratio and image size definitions and normalization.
+    ├── layout/            # [Constants] Aspect ratio and image size definitions and normalization.
+    └── lettering/         # [Lettering] The default Letterer: balloons, captions and lyric bands for code-laid pages.
 ```
 
 Everything under `internal/` is an implementation detail used only by `workflow`. If a consumer ever needs direct access to them, a package can be made public just by moving it out of `internal/`.

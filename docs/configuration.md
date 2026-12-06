@@ -59,6 +59,8 @@ For images, `PanelPromptData.SubjectIDs` and `PagePromptData.CharacterFile` / `P
 | `Reader` / `Writer` | `ports.ContentReader` / `remoteio.Writer` (reading the manuscript, saving artifacts) |
 | `AIClient` | The `gemini.Generator` used for both script and image generation (shared by design sheets, panels and pages) |
 | `Characters` | `*comic.Characters` (go-character-kit's `characters.json`) |
+| `LetteringFont` | Optional font bytes (TrueType / OpenType) for the default Letterer of pages laid out in code (`PageComposition: "layout"`). The kit embeds no font; a font that does not parse fails `NewKit`. Pass a static weight (a Bold or Medium `.otf` / `.ttf`): a variable font is drawn at its default instance, which for some families is the hairline Thin Without it (and without `Letterer`) only model-composed pages work |
+| `Letterer` | Optional `ports.Letterer` replacing the default one |
 | `PanelWeigher` | Optional `ports.PanelWeigher`: how much area a panel wants when a page's tier layout is planned (wide shots, shouts and scene changes more, silent close-ups less). The kit holds the geometry, the app the vocabulary of shots; nil weighs every panel 1.0 |
 
 `Characters` is required by `workflow.New` and not read by `workflow.NewKit`, which takes the roster per `Kit.Operations` call instead (one Kit, one call guard, any number of rosters).

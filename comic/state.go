@@ -8,6 +8,7 @@ package comic
 
 import (
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -79,6 +80,14 @@ func IsDialogueKind(value string) bool {
 	return value == "" || slices.Contains(DialogueKinds(), value)
 }
 
+// ReadsRightToLeft reports whether a work in the given language (MangaState.Lang) reads
+// right to left: Japanese, which is also what an empty language means. It decides where a
+// page laid out in code puts a tier's first panel and where its balloons start. The kit
+// otherwise hands Lang to the prompt implementations without reading it.
+func ReadsRightToLeft(lang string) bool {
+	return lang == "" || lang == "ja" || strings.HasPrefix(lang, "ja-")
+}
+
 // Values accepted by MangaState.Purpose.
 const (
 	// PurposeComic is a comic: panels composed into lettered pages. The empty string means
@@ -115,8 +124,9 @@ type MangaState struct {
 	// other ID in its output as unknown.
 	Cast []string `json:"cast,omitempty"`
 	// Lang is the language of the text drawn on the pages (for example "ja" or "en").
-	// The kit does not interpret it; it is handed to the prompt implementations. Empty
-	// means the implementation's default.
+	// It is handed to the prompt implementations; the kit itself reads it only for the
+	// reading direction of a page laid out in code (ReadsRightToLeft). Empty means the
+	// implementation's default, which for that direction is Japanese.
 	Lang string `json:"lang,omitempty"`
 	// AspectRatio is the ratio this work's panels and pages are generated at. The kit
 	// records it and the caller passes it back on every image call, so one work is never

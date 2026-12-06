@@ -243,13 +243,15 @@ func (pr *PanelImageRunner) buildRequest(ctx context.Context, state *comic.Manga
 	}
 
 	set, err := newPromptSet(pr.prompt.BuildPanel(&ports.PanelPromptData{
-		Panel:       *panel,
-		Characters:  pr.characters,
-		SubjectIDs:  subjectIDs,
-		Sheets:      sheetRefs,
-		StyleMode:   opts.StyleMode,
-		AspectRatio: aspectRatio,
-		Purpose:     state.Purpose,
+		Panel:           *panel,
+		Characters:      pr.characters,
+		SubjectIDs:      subjectIDs,
+		Sheets:          sheetRefs,
+		StyleMode:       opts.StyleMode,
+		AspectRatio:     aspectRatio,
+		Purpose:         state.Purpose,
+		Lang:            state.Lang,
+		PageComposition: state.PageComposition,
 	}))
 	if err != nil {
 		return promptSet{}, nil, err

@@ -27,6 +27,8 @@ type PageImageRunner struct {
 	maxConcurrency int
 	cacheControl   string
 	weigher        ports.PanelWeigher
+	reader         ports.ContentReader
+	letterer       ports.Letterer
 }
 
 var _ ports.PageImageComposer = (*PageImageRunner)(nil)
@@ -45,6 +47,10 @@ type PageImageRunnerArgs struct {
 	CacheControl string
 	// Weigher plans a layout for a page that has none recorded (nil weighs every panel 1.0).
 	Weigher ports.PanelWeigher
+	// Reader reads the drawn panels of a page laid out in code (comic.PageCompositionLayout).
+	Reader ports.ContentReader
+	// Letterer letters a page laid out in code. Without one, such a page is ErrInvalidRequest.
+	Letterer ports.Letterer
 }
 
 // NewPageImageRunner initializes the runner with its dependencies injected.
@@ -60,6 +66,8 @@ func NewPageImageRunner(args PageImageRunnerArgs) *PageImageRunner {
 		maxConcurrency: args.MaxConcurrency,
 		cacheControl:   args.CacheControl,
 		weigher:        args.Weigher,
+		reader:         args.Reader,
+		letterer:       args.Letterer,
 	}
 }
 
@@ -77,6 +85,7 @@ func (pg *PageImageRunner) ComposePage(ctx context.Context, state *comic.MangaSt
 	if err := requireComic(state); err != nil {
 		return nil, err
 	}
+	recordLaidLayouts(state, pg.weigher, []int{page})
 
 	artifact, err := pg.renderPage(ctx, state, page, opts)
 	if err != nil {
@@ -105,6 +114,9 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 	imageSize, err := resolveImageSize(opts.ImageSize, layout.ImageSize2K)
 	if err != nil {
 		return nil, err
+	}
+	if state.LaysOutPages() {
+		return pg.layPage(ctx, state, page, panels, opts, aspectRatio, imageSize)
 	}
 
 	existing := state.PageArtifactByNumber(page)
@@ -188,6 +200,8 @@ func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.Man
 	if len(targets) == 0 {
 		return state, nil
 	}
+	// Recorded before the parallel part, which only reads the state.
+	recordLaidLayouts(state, pg.weigher, targets)
 
 	slog.InfoContext(ctx, "Starting batch page composition",
 		"pages", len(targets), "chapter", opts.ChapterID, "concurrency", pg.maxConcurrency)
@@ -360,6 +374,17 @@ func capPageCharacterRefs(ctx context.Context, refs []pageCharacterRef) []pageCh
 		_, ok := dropped[ref.id]
 		return ok
 	})
+}
+
+// recordLaidLayouts records a planned layout for each page of a code-laid work that has
+// none (a generated work made before layouts were recorded, switched to code-laid pages),
+// so the page image and the state agree on where each panel went. A model-composed page's
+// planned layout is not recorded: its panels were drawn at the page ratio, and a recorded
+// layout would draw the next regenerated panel at its slot's shape instead.
+func recordLaidLayouts(state *comic.MangaState, weigher ports.PanelWeigher, pages []int) {
+	if state.LaysOutPages() {
+		planMissingLayouts(state, weigher, pages)
+	}
 }
 
 // requireComic refuses a state that has no pages to compose: a missing one, or a set of

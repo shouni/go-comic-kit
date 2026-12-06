@@ -12,7 +12,7 @@ Every operation is idempotent. `GenerateOutline` creates a new state from a manu
 | `ChapterScript.GenerateChapterScript` | `ports.ChapterScriptGenerator` | Generates or replaces the given chapter's storyboard (characters, dialogue, composition) |
 | `DesignSheet.GenerateDesignSheet` | `ports.DesignSheetGenerator` | Generates a design sheet that pins a character's DNA (seed and features) |
 | `Panel.GeneratePanel` | `ports.PanelImageGenerator` | Generates or regenerates one panel (same conditions, new seed, or an edit instruction) |
-| `Page.ComposePage` | `ports.PageImageComposer` | Re-lays out and composes one page |
+| `Page.ComposePage` | `ports.PageImageComposer` | Re-lays out and composes one page: by the image model, or in code with lettering and no AI call when `PageComposition` is `layout` ([Page composition](schema.md#page-composition)) |
 | `Panel.GenerateAllPanels` | `ports.PanelImageGenerator` | Generates panels in batch with `MaxConcurrency` parallelism (can be narrowed to a chapter) |
 | `Page.ComposeAllPages` | `ports.PageImageComposer` | Composes pages in batch with `MaxConcurrency` parallelism (can be narrowed to a chapter) |
 

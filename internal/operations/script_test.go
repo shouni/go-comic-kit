@@ -219,6 +219,10 @@ func TestGeneratePanelDrawsAtTheShapeOfItsSlot(t *testing.T) {
 		}
 	}
 
+	if prompt.data.PageComposition != comic.PageCompositionLayout || prompt.data.Lang != "ja" {
+		t.Errorf("prompt composition/lang = %q/%q, want the state's", prompt.data.PageComposition, prompt.data.Lang)
+	}
+
 	plain := panelTestState()
 	if _, err := r.GeneratePanel(context.Background(), plain, "ch01-p01", ports.GenerateOptions{Model: "m", AspectRatio: "3:4"}); err != nil {
 		t.Fatal(err)
