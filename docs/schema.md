@@ -19,6 +19,7 @@ type MangaState struct {
 	Cast         []string         // the character IDs this work may use (empty means every defined character)
 	Lang         string           // language of the text drawn on the pages (the kit hands it to the prompts and does not interpret it)
 	AspectRatio  string           // ratio of this work's panels and pages (record only; the caller passes it back on each image call)
+	Purpose      string           // "" / "comic" (a comic) or "keyframes" (standalone stills imported from a shot list)
 	Chapters     []Chapter        // the outline (the output of GenerateOutline)
 	DesignSheets []DesignSheetRef // record of the design sheets used
 	Panels       []Panel
@@ -37,7 +38,8 @@ type Chapter struct {
 type Panel struct {
 	ID           string            // stable ID for targeting regeneration (e.g. "ch01-p03")
 	ChapterID    string
-	Page         int
+	SourceID     string            // the caller's cut ID, for a panel imported from a shot list (empty otherwise)
+	Page         int               // 0 for a keyframe (never paginated)
 	Shot         string            // "close-up" | "medium" | "wide" | "bird's-eye" etc.
 	Setting      string            // place and time of day (e.g. "the music room after school, evening")
 	VisualAnchor string            // free-form description of the panel's staging and composition
@@ -112,6 +114,12 @@ Script generation normalization does not trust the IDs the AI produces and mecha
 `MangaState.Cast` (from `OutlineRequest.CharacterIDs`) limits a work to some of the defined characters. Script generation shows the model **only** those characters, and normalization treats any other ID like an unknown one, even when `characters.json` defines it. A roster that lists everyone leaves "use only these two" to one sentence of the prompt.
 
 An ID in `OutlineRequest.CharacterIDs` that is not defined is `ErrInvalidRequest`, before the AI call: a work written without the character it was made for looks like a success. An empty cast means every defined character, as before.
+
+## Keyframes (`Purpose: "keyframes"`)
+
+`ImportShotList` makes a state whose panels are **standalone stills**, one per cut of a shot list the caller wrote (for example the start frames of the clips of a video). It calls no AI: the cuts become one chapter (`ch01`) of panels `ch01-p01`, `ch01-p02` … in order, each keeping the caller's cut ID in `SourceID`. Their characters go through **the same normalization as a chapter script's** (the cast, unknown IDs, the per-panel reference cap), so a caller's cut and an AI-written panel are cleaned up by one rule.
+
+Such a state is never paginated (`Page` stays 0, `Pages` stays empty). Panel generation and regeneration work unchanged and hand `Purpose` and the resolved `AspectRatio` to the prompt implementation (`PanelPromptData`), which is expected to word a full-frame still rather than a comic panel. Page composition and chapter script generation refuse a keyframe state with `ErrInvalidRequest`: it has no pages, and a generated script would replace the caller's cuts.
 
 ## Sung lines
 

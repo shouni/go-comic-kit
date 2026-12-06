@@ -1,5 +1,6 @@
 // Package workflow provides the DI layer that assembles every go-comic-kit operation
-// (outline, chapter script, design sheet, panel, page) from the configuration and clients.
+// (outline, chapter script, shot list import, design sheet, panel, page) from the
+// configuration and clients.
 //
 // New builds everything at once. A consumer whose character roster changes while it runs
 // builds a Kit once with NewKit and calls Kit.Operations for each roster, so every set of
@@ -140,6 +141,7 @@ func (k *Kit) Operations(characters *comic.Characters) (*ports.Operations, error
 			MaxConcurrency: cfg.MaxConcurrency,
 			CacheControl:   cfg.CacheControl,
 		}),
+		ShotList: operations.NewShotListRunner(characters),
 	}, nil
 }
 

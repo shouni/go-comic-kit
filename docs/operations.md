@@ -2,11 +2,12 @@
 
 [← README](../README.md)
 
-Every operation is idempotent. `GenerateOutline` creates a new state from a manuscript, and every later operation takes the state and returns the updated state (state in / state out).
+Every operation is idempotent. `GenerateOutline` creates a new state from a manuscript (`ImportShotList` from a shot list), and every later operation takes the state and returns the updated state (state in / state out).
 
 | Operation (`ops.` field) | Interface | What it does |
 | --- | --- | --- |
 | `Outline.GenerateOutline` | `ports.OutlineGenerator` | Generates a MangaState holding only the outline (Chapters) from a manuscript |
+| `ShotList.ImportShotList` | `ports.ShotListImporter` | Turns a caller's shot list into a new keyframe state (one chapter, one panel per cut; no AI call). See [Keyframes](schema.md#keyframes-purpose-keyframes) |
 | `ChapterScript.GenerateChapterScript` | `ports.ChapterScriptGenerator` | Generates or replaces the given chapter's storyboard (characters, dialogue, composition) |
 | `DesignSheet.GenerateDesignSheet` | `ports.DesignSheetGenerator` | Generates a design sheet that pins a character's DNA (seed and features) |
 | `Panel.GeneratePanel` | `ports.PanelImageGenerator` | Generates or regenerates one panel (same conditions, new seed, or an edit instruction) |
@@ -47,7 +48,7 @@ Each operation's errors are wrapped with sentinel errors, so a consumer can deci
 | Sentinel error | Meaning | Expected response |
 | --- | --- | --- |
 | `ports.ErrNotFound` | The given chapter, panel or page is not in the state | 404 |
-| `ports.ErrInvalidRequest` | A required field is missing, the image to edit has not been generated, the model name is empty, an unsupported ratio or resolution, and so on | 400 |
+| `ports.ErrInvalidRequest` | A required field is missing, the image to edit has not been generated, the model name is empty, an unsupported ratio or resolution, a shot list with a blank or repeated cut ID, a page or chapter script asked of a keyframe state, and so on | 400 |
 | `ports.ErrGeneration` | The AI call or interpreting its response failed, or saving the generated image failed | 502 (worth retrying) |
 | `ports.ErrConfigInvalid` | No setting returns this sentinel today (`Config` has no required fields). It is the place reserved for when settings are added in the future | Construction time only. If it ever returns, it comes out of `workflow.New`, so fail at startup |
 

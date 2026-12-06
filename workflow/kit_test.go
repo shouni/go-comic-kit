@@ -134,7 +134,7 @@ func TestNewKitDoesNotNeedARoster(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Operations: %v", err)
 	}
-	if ops.Outline == nil || ops.ChapterScript == nil || ops.DesignSheet == nil || ops.Panel == nil || ops.Page == nil {
+	if ops.Outline == nil || ops.ChapterScript == nil || ops.DesignSheet == nil || ops.Panel == nil || ops.Page == nil || ops.ShotList == nil {
 		t.Errorf("Operations = %+v, want all operations wired", ops)
 	}
 }
