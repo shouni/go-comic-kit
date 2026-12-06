@@ -1,6 +1,9 @@
 package ports
 
-import "github.com/shouni/go-comic-kit/internal/layout"
+import (
+	"github.com/shouni/go-comic-kit/comic"
+	"github.com/shouni/go-comic-kit/internal/layout"
+)
 
 // The vocabulary of image resolutions and aspect ratios. Both are passed as per-call
 // values, so they are exported here to spare callers from writing magic strings (the
@@ -26,3 +29,48 @@ func IsAspectRatio(value string) bool { return layout.IsAspectRatio(value) }
 
 // IsImageSize reports whether value is an accepted resolution.
 func IsImageSize(value string) bool { return value == ImageSize1K || value == ImageSize2K }
+
+// NearestAspectRatio returns the accepted ratio closest to a width-to-height ratio (for
+// example a page slot's shape).
+func NearestAspectRatio(aspect float64) string { return layout.NearestAspectRatio(aspect) }
+
+// SlotAspectRatio returns the ratio a comic panel is drawn at: the accepted ratio nearest
+// the shape of its slot in its page's recorded layout, on a page of pageAspectRatio. It
+// returns false when the panel has no slot (no recorded layout for its page, a keyframe,
+// an unknown panel or an unparsable page ratio); such a panel is drawn at the page ratio.
+//
+// Panel generation applies the same rule, so a caller reading the state can tell what a
+// panel will be, or was, drawn at without generating anything.
+func SlotAspectRatio(state *comic.MangaState, panelID, pageAspectRatio string) (string, bool) {
+	if state == nil || state.IsKeyframes() {
+		return "", false
+	}
+	panel := state.PanelByID(panelID)
+	if panel == nil {
+		return "", false
+	}
+	pageLayout := state.PageLayoutFor(panel.Page)
+	if pageLayout == nil {
+		return "", false
+	}
+	page, ok := layout.Ratio(pageAspectRatio)
+	if !ok {
+		return "", false
+	}
+	slot, ok := pageLayout.SlotAspect(panelID, page)
+	if !ok {
+		return "", false
+	}
+	return layout.NearestAspectRatio(slot), true
+}
+
+// PanelWeigher tells page layout planning how much area a panel wants: 1.0 for a panel with
+// no staging, more for a wide shot, a shout or a scene change, less for a silent close-up.
+// previous is the panel before it on the page (nil for the first); last says it closes the
+// page. The kit ships no weighting of its own (what a shot is called is the script prompt's
+// vocabulary), and without a weigher every panel weighs 1.0.
+//
+// Implementations must be safe for concurrent use.
+type PanelWeigher interface {
+	PanelWeight(panel, previous *comic.Panel, last bool) float64
+}

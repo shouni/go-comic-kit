@@ -111,6 +111,14 @@ type PanelPromptData struct {
 	// on a page, so an implementation will usually word it differently (no panel border, no
 	// manga framing). The kit does not interpret it.
 	Purpose string
+	// Lang is the work's language (MangaState.Lang), so an implementation can say which
+	// corner reading starts from.
+	Lang string
+	// PageComposition is how the panel's page will be composed (MangaState.PageComposition).
+	// On a page laid out in code (comic.PageCompositionLayout) the lettering is drawn over the
+	// panel itself, so an implementation will usually ask for room for the panel's lines
+	// (Panel.Dialogues) where reading starts.
+	PageComposition string
 }
 
 // PanelSheetRef is one supplementary design sheet attached to a panel generation.
@@ -137,6 +145,31 @@ type PanelPrompt interface {
 	BuildPanelEdit(editPrompt string) (systemPrompt, userPrompt, negativePrompt string, err error)
 }
 
+// PanelEditPromptData is the data passed to panel edit prompt assembly when the
+// PanelPrompt also implements PanelEditPrompter.
+type PanelEditPromptData struct {
+	// EditPrompt is the caller's edit instruction.
+	EditPrompt string
+	// Panel is the panel being edited (a copy; its Generation is the image being edited).
+	Panel comic.Panel
+	// Purpose is the work's purpose (MangaState.Purpose), so a still for a video
+	// (comic.PurposeKeyframes) is not described as a manga panel.
+	Purpose string
+	// AspectRatio is the ratio the edited image is generated at.
+	AspectRatio string
+	// StyleMode is the art style mode the caller specified.
+	StyleMode string
+}
+
+// PanelEditPrompter is an optional extension of PanelPrompt. When the PanelPrompt
+// implements it, a panel edit is built with BuildPanelEditFor, which also receives the
+// panel and the work's purpose; otherwise the kit calls BuildPanelEdit with the instruction
+// alone. It is separate so that adding it did not break existing PanelPrompt
+// implementations; v2 folds it into PanelPrompt (see docs/deprecations.md).
+type PanelEditPrompter interface {
+	BuildPanelEditFor(data *PanelEditPromptData) (systemPrompt, userPrompt, negativePrompt string, err error)
+}
+
 // PagePromptData is the data passed to page composition prompt assembly.
 type PagePromptData struct {
 	// Panels are the panels on this page (in display order).
@@ -157,6 +190,12 @@ type PagePromptData struct {
 	// AspectRatio is the ratio the page is generated at (already resolved, never empty), so
 	// the implementation can word the page's shape instead of assuming a portrait page.
 	AspectRatio string
+	// Layout is the page's tier layout: the recorded one, or one planned for this call with
+	// the PanelWeigher when the state has none (a work made before layouts were recorded).
+	// Its slots list the same panels as Panels, in the same order. The panels were drawn at
+	// the shape of their slots when the layout was recorded before they were drawn, so an
+	// implementation should place them as it says.
+	Layout *comic.PageLayout
 }
 
 // PagePrompt is the contract that builds the page composition prompt.

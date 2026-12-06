@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/image/font/gofont/goregular"
+
 	"github.com/shouni/go-comic-kit/comic"
 
 	"github.com/shouni/genai-kit/gemini"
@@ -81,7 +83,7 @@ func TestNewBuildsAllOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
-	if ops.Outline == nil || ops.ChapterScript == nil || ops.DesignSheet == nil || ops.Panel == nil || ops.Page == nil || ops.ShotList == nil {
+	if ops.Outline == nil || ops.ChapterScript == nil || ops.DesignSheet == nil || ops.Panel == nil || ops.Page == nil || ops.ShotList == nil || ops.Script == nil {
 		t.Errorf("Operations = %+v, want all operations wired", ops)
 	}
 }
@@ -110,5 +112,19 @@ func TestNewValidatesRequiredArgs(t *testing.T) {
 				t.Errorf("New without %s succeeded, want error", name)
 			}
 		})
+	}
+}
+
+func TestNewKitParsesTheLetteringFont(t *testing.T) {
+	t.Parallel()
+
+	args := validArgs(t)
+	args.LetteringFont = goregular.TTF
+	if _, err := New(args); err != nil {
+		t.Errorf("New with a lettering font: %v", err)
+	}
+	args.LetteringFont = []byte("not a font")
+	if _, err := New(args); err == nil {
+		t.Error("New with a broken lettering font succeeded; a code-laid page would only fail mid-job")
 	}
 }

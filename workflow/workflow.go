@@ -1,5 +1,5 @@
 // Package workflow provides the DI layer that assembles every go-comic-kit operation
-// (outline, chapter script, shot list import, design sheet, panel, page) from the
+// (outline, chapter script, shot list import, script import, design sheet, panel, page) from the
 // configuration and clients.
 //
 // New builds everything at once. A consumer whose character roster changes while it runs
@@ -18,6 +18,7 @@ import (
 	"github.com/shouni/genai-kit/imagegen"
 	"github.com/shouni/go-remote-io/remoteio"
 
+	"github.com/shouni/go-comic-kit/internal/lettering"
 	"github.com/shouni/go-comic-kit/internal/operations"
 	"github.com/shouni/go-comic-kit/internal/reference"
 	"github.com/shouni/go-comic-kit/ports"
@@ -46,6 +47,18 @@ type Args struct {
 	DesignSheetPrompt   ports.DesignSheetPrompt
 	PanelPrompt         ports.PanelPrompt
 	PagePrompt          ports.PagePrompt
+
+	// PanelWeigher weighs panels when a page's tier layout is planned (optional). Without
+	// one every panel weighs 1.0, which still gives a layout but not one shaped by the shots.
+	PanelWeigher ports.PanelWeigher
+
+	// LetteringFont is the font (TrueType or OpenType bytes) the kit's default Letterer sets
+	// the text of pages laid out in code with (comic.PageCompositionLayout). The kit embeds
+	// no font. Optional: without it (and without Letterer) only model-composed pages work,
+	// and a code-laid page is ErrInvalidRequest. A font that does not parse fails NewKit.
+	LetteringFont []byte
+	// Letterer replaces the default Letterer (optional; LetteringFont is then not read).
+	Letterer ports.Letterer
 }
 
 // Kit holds what every set of operations shares: one call guard (the spacing between AI
@@ -76,9 +89,6 @@ func NewKit(args Args) (*Kit, error) {
 
 	cfg := args.Config
 	cfg.ApplyDefaults()
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
 
 	// Spacing between AI calls is gathered into one guard for the whole kit
 	// (quota is per project, not per kind of operation or per roster).
@@ -94,6 +104,15 @@ func NewKit(args Args) (*Kit, error) {
 
 	// Collapse concurrent identical text generations into one call (against duplicate tasks and retries)
 	textGenerator := &singleflightStructuredGenerator{inner: args.AIClient, guard: guard}
+
+	if args.Letterer == nil && len(args.LetteringFont) > 0 {
+		letterer, err := lettering.New(args.LetteringFont)
+		if err != nil {
+			return nil, fmt.Errorf("build letterer from Args.LetteringFont: %w", err)
+		}
+		args.Letterer = letterer
+	}
+	args.LetteringFont = nil // parsed once above; the bytes are not kept
 
 	args.Characters = nil // the roster belongs to each Operations call, never to the Kit
 	return &Kit{args: args, cfg: cfg, images: imageGenerator, text: textGenerator}, nil
@@ -116,7 +135,7 @@ func (k *Kit) Operations(characters *comic.Characters) (*ports.Operations, error
 		),
 		ChapterScript: operations.NewChapterScriptRunner(
 			args.ChapterScriptPrompt, k.text, characters,
-			cfg.MaxPanelsPerChapter, cfg.MaxPanelsPerPage,
+			cfg.MaxPanelsPerChapter, cfg.MaxPanelsPerPage, args.PanelWeigher,
 		),
 		DesignSheet: operations.NewDesignSheetRunner(operations.DesignSheetRunnerArgs{
 			Prompt:       args.DesignSheetPrompt,
@@ -140,8 +159,12 @@ func (k *Kit) Operations(characters *comic.Characters) (*ports.Operations, error
 			Writer:         args.Writer,
 			MaxConcurrency: cfg.MaxConcurrency,
 			CacheControl:   cfg.CacheControl,
+			Weigher:        args.PanelWeigher,
+			Reader:         args.Reader,
+			Letterer:       args.Letterer,
 		}),
 		ShotList: operations.NewShotListRunner(characters),
+		Script:   operations.NewScriptRunner(characters),
 	}, nil
 }
 
