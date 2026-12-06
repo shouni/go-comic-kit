@@ -70,3 +70,17 @@ func validateBatchChapter(state *comic.MangaState, chapterID string) error {
 	}
 	return nil
 }
+
+// itemOptions returns the per-item options a batch hands to each panel or page. Only the
+// fields that mean something for every target are carried: EditPrompt and PromptOverride
+// target one item and have no batch counterpart (see ports.BatchOptions).
+func itemOptions(opts ports.BatchOptions) ports.GenerateOptions {
+	return ports.GenerateOptions{
+		Seed:        opts.Seed,
+		Model:       opts.Model,
+		StyleMode:   opts.StyleMode,
+		AspectRatio: opts.AspectRatio,
+		ImageSize:   opts.ImageSize,
+		OutputDir:   opts.OutputDir,
+	}
+}

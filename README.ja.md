@@ -45,6 +45,9 @@
 * **🌍 Multi-Backend Asset Support**
   参照画像の送り方は `workflow` が組み立てます。`gs://` は転送せず URI のまま渡し（Vertex AI がモデル側で解決するため、取得もアップロードも起きません）、`gs://` 以外の参照（一時的な上書き URL など）だけを取得してインラインで送ります。取得には時間とサイズの上限が掛かり、MIME type は内容から判定します。解決は重複排除（singleflight）の内側にあるので、同じ内容の同時呼び出しが同じ画像を人数分ダウンロードすることはありません。操作層は「どの画像を何番目に添付したか」だけを扱います。
 
+* **🎬 カット表からキーフレーム**
+  `ImportShotList` は、呼び出し側が書いたカット表（カット ID、ショット、場所、絵の内容、登場人物）を、テキスト生成なしで1カット1パネルの単独静止画の state にします。パネルは通常のパネル操作で描くので、キャラクターの一貫性・シード・再生成はそのまま使えます。プロンプト実装には state の用途と比率が渡るので、漫画のコマではなく全面の静止画として指示できます。この state にページはありません（[詳細](docs/schema.md#keyframes-purpose-keyframes)）。
+
 * **🔂 AI 呼び出しの重複排除**
   同一内容のテキスト/画像生成リクエストの同時実行は `singleflight` で1回の API 呼び出しにまとめられます（Cloud Tasks の at-least-once 配信やリトライ対策）。対象はプロセス内の in-flight のみで、恒久的な冪等性は `GenerationRecord` を用いたアプリ側の判断で行います。
 
@@ -58,7 +61,7 @@
 go-comic-kit/
 ├── comic/                 # 【データモデル】MangaState とその操作メソッド。※全ての起点。
 ├── ports/                 # 【契約】操作の Interface、入出力の型、Config。
-├── workflow/              # 【統合管理】5つの操作を組み立て、Operations を実装。singleflight による重複排除もここ。
+├── workflow/              # 【統合管理】操作を組み立て（Kit / New）、Operations を実装。singleflight による重複排除もここ。
 ├── store/                 # 【永続化】MangaState (comic_state.json) の Load/Save。
 ├── asset/                 # 【配置規約】成果物の配置パスを決める唯一の場所。
 └── internal/
@@ -119,6 +122,14 @@ _, _ = store.Save(ctx, writer, state, outDir)
 
 再生成の例: `ops.Panel.GeneratePanel(ctx, state, "ch01-p03", ports.GenerateOptions{Seed: &newSeed})`（シード振り直し）、`ports.GenerateOptions{EditPrompt: "表情を笑顔に変える"}`（既存画像の部分編集）。
 
+**稼働中に変わるロスター。** キャラクターのロスターは各操作に組み込まれるので、再読み込みした `characters.json` に追従するには操作を組み直します。`workflow.Kit` を一度だけ作り、ロスターごとに `kit.Operations(characters)` を呼んでください。同じ Kit から作った操作はすべて AI 呼び出しのガード（間隔・時間上限）と重複排除を共有します。`workflow.New` を呼ぶたびにガードは別々に作られます。`workflow.New` は `NewKit` のあとに `Operations` を呼ぶのと同じです。
+
+```go
+kit, err := workflow.NewKit(args) // ここでは args.Characters を読まない
+// ... 起動時と再読み込みのたびに:
+ops, err := kit.Operations(currentRoster)
+```
+
 ---
 
 ## 📚 ドキュメント
@@ -127,7 +138,7 @@ _, _ = store.Save(ctx, writer, state, outDir)
 | --- | --- |
 | [スキーマ (comic.MangaState)](docs/schema.md) | データモデル、state ヘルパー、ページ割りとキャラクター正規化の規則 |
 | [設定と差し替え (Config / DI)](docs/configuration.md) | `ports.Config`、プロンプトの DI、`workflow.Args` の依存 |
-| [操作セット (Operations)](docs/operations.md) | 5操作と一括生成、呼び出し単位の上書き、エラーの分類 |
+| [操作セット (Operations)](docs/operations.md) | 各操作（カット表の取り込みを含む）と一括生成、呼び出し単位の上書き、エラーの分類 |
 | [成果物の配置 (asset)](docs/assets.md) | 保存パスの規約とファイル名の生成 |
 
 ---

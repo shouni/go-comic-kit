@@ -1,5 +1,10 @@
 // Package workflow provides the DI layer that assembles every go-comic-kit operation
-// (outline, chapter script, design sheet, panel, page) from the configuration and clients.
+// (outline, chapter script, shot list import, design sheet, panel, page) from the
+// configuration and clients.
+//
+// New builds everything at once. A consumer whose character roster changes while it runs
+// builds a Kit once with NewKit and calls Kit.Operations for each roster, so every set of
+// operations shares one call guard.
 package workflow
 
 import (
@@ -28,7 +33,9 @@ type Args struct {
 	Reader     ports.ContentReader
 	Writer     remoteio.Writer
 	// AIClient is used for text generation (scripts) and image generation (design sheets, panels, pages).
-	AIClient   gemini.Generator
+	AIClient gemini.Generator
+	// Characters is the roster the operations are built for. New requires it; NewKit does
+	// not read it, since a Kit takes the roster per Kit.Operations call.
 	Characters *comic.Characters
 
 	// All five prompts are required. The kit has no built-in templates.
@@ -41,9 +48,28 @@ type Args struct {
 	PagePrompt          ports.PagePrompt
 }
 
-// New assembles and returns every operation from the configuration and character
-// definitions. The returned Operations need no cleanup (see ports.Operations).
-func New(args Args) (*ports.Operations, error) {
+// Kit holds what every set of operations shares: one call guard (the spacing between AI
+// calls and the per-call time limit) and the generators wrapped in it, which also
+// collapse concurrent identical calls (singleflight).
+//
+// It exists for a consumer whose character roster changes while it runs. The roster is
+// bound into each operation, so following a reload means building the operations again;
+// built with New each time, every rebuild would start its own guard, and a job still
+// running on the old operations and a new job on the new ones would neither be spaced
+// against each other nor share an identical call. Operations built from one Kit share
+// them, whatever roster each was built for.
+//
+// A Kit holds no resources to release, and it is safe for concurrent use.
+type Kit struct {
+	args   Args
+	cfg    ports.Config
+	images operations.ImageGenerator
+	text   operations.StructuredGenerator
+}
+
+// NewKit validates the dependencies and builds the call guard and the guarded generators
+// once. Args.Characters is not read: pass the roster to Kit.Operations.
+func NewKit(args Args) (*Kit, error) {
 	if err := validateArgs(&args); err != nil {
 		return nil, err
 	}
@@ -54,8 +80,8 @@ func New(args Args) (*ports.Operations, error) {
 		return nil, err
 	}
 
-	// Spacing between AI calls is gathered into one guard for the whole workflow
-	// (quota is per project, not per kind of operation).
+	// Spacing between AI calls is gathered into one guard for the whole kit
+	// (quota is per project, not per kind of operation or per roster).
 	guard := callguard.New(
 		callguard.WithRateInterval(cfg.RateInterval),
 		callguard.WithExecTimeout(cfg.RequestTimeout),
@@ -69,43 +95,71 @@ func New(args Args) (*ports.Operations, error) {
 	// Collapse concurrent identical text generations into one call (against duplicate tasks and retries)
 	textGenerator := &singleflightStructuredGenerator{inner: args.AIClient, guard: guard}
 
-	panelRunner := operations.NewPanelImageRunner(operations.PanelImageRunnerArgs{
-		Characters:     args.Characters,
-		Prompt:         args.PanelPrompt,
-		Generator:      imageGenerator,
-		Writer:         args.Writer,
-		MaxConcurrency: cfg.MaxConcurrency,
-		CacheControl:   cfg.CacheControl,
-	})
-	pageRunner := operations.NewPageImageRunner(operations.PageImageRunnerArgs{
-		Characters:     args.Characters,
-		Prompt:         args.PagePrompt,
-		Generator:      imageGenerator,
-		Writer:         args.Writer,
-		MaxConcurrency: cfg.MaxConcurrency,
-		CacheControl:   cfg.CacheControl,
-	})
+	args.Characters = nil // the roster belongs to each Operations call, never to the Kit
+	return &Kit{args: args, cfg: cfg, images: imageGenerator, text: textGenerator}, nil
+}
 
-	ops := &ports.Operations{
+// Operations builds every operation for one character roster over the Kit's shared
+// guard and generators. It is cheap (no I/O, no client construction), so a consumer can
+// call it again whenever its roster changes. The returned Operations need no cleanup
+// (see ports.Operations).
+func (k *Kit) Operations(characters *comic.Characters) (*ports.Operations, error) {
+	if characters == nil {
+		return nil, fmt.Errorf("characters are required")
+	}
+	args, cfg := &k.args, k.cfg
+
+	return &ports.Operations{
 		Outline: operations.NewOutlineRunner(
-			args.OutlinePrompt, textGenerator, args.Reader, args.Characters,
+			args.OutlinePrompt, k.text, args.Reader, characters,
 			cfg.MaxChapters,
 		),
 		ChapterScript: operations.NewChapterScriptRunner(
-			args.ChapterScriptPrompt, textGenerator, args.Characters,
+			args.ChapterScriptPrompt, k.text, characters,
 			cfg.MaxPanelsPerChapter, cfg.MaxPanelsPerPage,
 		),
 		DesignSheet: operations.NewDesignSheetRunner(operations.DesignSheetRunnerArgs{
 			Prompt:       args.DesignSheetPrompt,
-			Characters:   args.Characters,
-			Generator:    imageGenerator,
+			Characters:   characters,
+			Generator:    k.images,
 			Writer:       args.Writer,
 			CacheControl: cfg.CacheControl,
 		}),
-		Panel: panelRunner,
-		Page:  pageRunner,
+		Panel: operations.NewPanelImageRunner(operations.PanelImageRunnerArgs{
+			Characters:     characters,
+			Prompt:         args.PanelPrompt,
+			Generator:      k.images,
+			Writer:         args.Writer,
+			MaxConcurrency: cfg.MaxConcurrency,
+			CacheControl:   cfg.CacheControl,
+		}),
+		Page: operations.NewPageImageRunner(operations.PageImageRunnerArgs{
+			Characters:     characters,
+			Prompt:         args.PagePrompt,
+			Generator:      k.images,
+			Writer:         args.Writer,
+			MaxConcurrency: cfg.MaxConcurrency,
+			CacheControl:   cfg.CacheControl,
+		}),
+		ShotList: operations.NewShotListRunner(characters),
+	}, nil
+}
+
+// New assembles and returns every operation from the configuration and character
+// definitions: NewKit followed by Kit.Operations(args.Characters). The returned
+// Operations need no cleanup (see ports.Operations).
+//
+// Each call builds its own call guard. A consumer that rebuilds the operations while it
+// runs (a reloaded roster) should keep one Kit and call Kit.Operations instead.
+func New(args Args) (*ports.Operations, error) {
+	if args.Characters == nil {
+		return nil, fmt.Errorf("Args.Characters is required")
 	}
-	return ops, nil
+	kit, err := NewKit(args)
+	if err != nil {
+		return nil, err
+	}
+	return kit.Operations(args.Characters)
 }
 
 // buildImageGenerator assembles the image generator.
@@ -146,9 +200,6 @@ func validateArgs(args *Args) error {
 	}
 	if args.AIClient == nil {
 		return fmt.Errorf("Args.AIClient is required")
-	}
-	if args.Characters == nil {
-		return fmt.Errorf("Args.Characters is required")
 	}
 	// The kit holds no prompts. They are wording tuned per work, so the side that can
 	// change them without a kit release (the app) implements them (the same reason as

@@ -77,6 +77,18 @@ func TestRenderImageRecordsGenerationConditions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("renderImage() error = %v", err)
 	}
+	if record.AspectRatio != "" || record.ImageSize != "" {
+		t.Errorf("AspectRatio / ImageSize = %q / %q, want empty when the request set none", record.AspectRatio, record.ImageSize)
+	}
+	sized := imageRenderRequest{PathFor: func(string) (string, error) { return "images/sized.png", nil }}
+	sized.AspectRatio, sized.ImageSize = "16:9", "2K"
+	sizedRecord, err := renderImage(context.Background(), gen, writer, sized)
+	if err != nil {
+		t.Fatalf("renderImage() error = %v", err)
+	}
+	if sizedRecord.AspectRatio != "16:9" || sizedRecord.ImageSize != "2K" {
+		t.Errorf("AspectRatio / ImageSize = %q / %q, want the requested 16:9 / 2K", sizedRecord.AspectRatio, sizedRecord.ImageSize)
+	}
 	if record.Model != "panel-model" || record.Prompt != "a cat" || record.NegativePrompt != "blurry" {
 		t.Errorf("record = %+v, want the request conditions recorded", record)
 	}
