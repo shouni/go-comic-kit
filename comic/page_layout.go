@@ -70,16 +70,20 @@ const (
 // tier on a 9:16 page, whose tier gaps grew), so composing it again crops its panel a little
 // differently from the center and nothing has to be drawn again
 // (TestEarlierGeometryStillFitsItsPanels).
+//
+// The values were picked by eye on a real 3:4 six-panel page, against wider (2.5% / 1.2% /
+// 2.2%) and tighter (1.2% / 0.8% / 1.2%) variants: these keep the tier gap clearly wider
+// than the gutter, so the rows still read, while the white frame no longer draws the eye.
 const (
 	// PageMarginRatio is the white margin on all four sides of the page, as a fraction of
 	// the page width.
-	PageMarginRatio = 0.025
+	PageMarginRatio = 0.018
 	// PageGutterRatio is the white space between two panels side by side in a tier, as a
 	// fraction of the page width.
-	PageGutterRatio = 0.012
+	PageGutterRatio = 0.010
 	// PageTierGapRatio is the white space between two tiers, as a fraction of the page
 	// height.
-	PageTierGapRatio = 0.022
+	PageTierGapRatio = 0.016
 )
 
 // PageLayout is the arrangement of one page: tiers from top to bottom, each holding its
