@@ -179,12 +179,17 @@ type DialogueLine struct {
 // It is what makes "regenerate under the same conditions" and "regenerate with only the
 // seed changed" possible.
 type GenerationRecord struct {
-	ImageURL       string    `json:"image_url"`
-	UsedSeed       int64     `json:"used_seed"`
-	Prompt         string    `json:"prompt"`
-	NegativePrompt string    `json:"negative_prompt,omitempty"`
-	Model          string    `json:"model"`
-	GeneratedAt    time.Time `json:"generated_at"`
+	ImageURL       string `json:"image_url"`
+	UsedSeed       int64  `json:"used_seed"`
+	Prompt         string `json:"prompt"`
+	NegativePrompt string `json:"negative_prompt,omitempty"`
+	Model          string `json:"model"`
+	// AspectRatio and ImageSize are what the image was requested at (empty when the request
+	// left them to the model). They are recorded so a reader does not have to infer the
+	// ratio from the state, which a later job may have changed, or from the image bytes.
+	AspectRatio string    `json:"aspect_ratio,omitempty"`
+	ImageSize   string    `json:"image_size,omitempty"`
+	GeneratedAt time.Time `json:"generated_at"`
 }
 
 // PageArtifact records a page image composed from several panels.

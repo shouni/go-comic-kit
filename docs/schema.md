@@ -64,6 +64,7 @@ type DialogueLine struct {
 
 type GenerationRecord struct {
 	ImageURL, Prompt, NegativePrompt, Model string
+	AspectRatio, ImageSize string // as requested; empty when left to the model (records before v1.13 have neither)
 	UsedSeed    int64
 	GeneratedAt time.Time
 }

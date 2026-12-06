@@ -30,7 +30,7 @@ Direct dependencies are `genai-kit`, `go-character-kit`, `go-remote-io`, `golang
 
 ### Core principle: MangaState + idempotent operations
 
-`comic.MangaState` (persisted as `comic_state.json`) is the single source of truth for one work: chapters, panels, design-sheet records, page artifacts, and the generation conditions (`GenerationRecord`: seed/prompt/model) of every image. All operations are idempotent and state-in/state-out:
+`comic.MangaState` (persisted as `comic_state.json`) is the single source of truth for one work: chapters, panels, design-sheet records, page artifacts, and the generation conditions (`GenerationRecord`: seed/prompt/model, and the requested ratio and size) of every image. All operations are idempotent and state-in/state-out:
 
 | Operation (ports interface) | Implementation |
 |---|---|
