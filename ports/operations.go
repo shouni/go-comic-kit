@@ -235,9 +235,9 @@ type BatchOptions struct {
 
 // Operations holds every assembled operation (built and returned by workflow.New).
 //
-// It holds no resources to release. The reference image cache decides expiry on read
-// and has no background goroutine for cleanup, so creating and dropping it is enough,
-// and the consumer has no cleanup duty (the former Close).
+// It holds no resources to release: reference images are resolved per call (gs:// is
+// passed as a URI, http(s) is fetched), with no cache and no background goroutine, so
+// creating and dropping it is enough and the consumer has no cleanup duty.
 type Operations struct {
 	Outline       OutlineGenerator
 	ChapterScript ChapterScriptGenerator

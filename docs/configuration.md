@@ -14,7 +14,7 @@ Per-call values are validated by each operation before it runs, returning `ErrIn
 | --- | --- |
 | `MaxConcurrency` | Maximum parallelism of batch generation (does not affect single-panel or single-page operations) |
 | `RateInterval` | Minimum spacing between AI calls. Text and image **share one limiter** (quota is per project). **Throughput is capped by 1/RateInterval, not by `MaxConcurrency`** |
-| `RequestTimeout` | Limit per AI call (also applied to reference image uploads). Not a limit on the whole sequence of steps |
+| `RequestTimeout` | Limit per AI call (also applied to fetching an http(s) reference image). Not a limit on the whole sequence of steps |
 | `CacheControl` | `Cache-Control` used when saving generated images. Empty means `ports.DefaultCacheControl` (`public, max-age=1800`). A deployment writing to a private bucket should set `private` or similar |
 | `MaxChapters` / `MaxPanelsPerChapter` / `MaxPanelsPerPage` | Limits on the number of chapters, panels per chapter and panels per page |
 
@@ -57,7 +57,7 @@ For images, `PanelPromptData.SubjectIDs` and `PagePromptData.CharacterFile` / `P
 | --- | --- |
 | `Downloader` | `ports.Downloader` (the single method `GetStream`, fetching reference images over http(s); `*httpkit.Client` satisfies it as is) |
 | `Reader` / `Writer` | `ports.ContentReader` / `remoteio.Writer` (reading the manuscript, saving artifacts) |
-| `AIClient` | The `gemini.Model` used for both script and image generation (shared by design sheets, panels and pages) |
+| `AIClient` | The `gemini.Generator` used for both script and image generation (shared by design sheets, panels and pages) |
 | `Characters` | `*comic.Characters` (go-character-kit's `characters.json`) |
 
-The `*ports.Operations` returned by `workflow.New` **needs no cleanup**. The reference image cache decides expiry on read and has no background goroutine for cleaning up (a `Close() error` call used to be required).
+The `*ports.Operations` returned by `workflow.New` **needs no cleanup**. Reference images are resolved per call (`gs://` passed as a URI, http(s) fetched) with no cache and no background goroutine (a `Close() error` call used to be required).
