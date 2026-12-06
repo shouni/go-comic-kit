@@ -58,14 +58,28 @@ const (
 	MaxLayoutWeightRatio = 4
 )
 
-// The page geometry, as fractions of the page width. They are fractions rather than pixels
-// so the slots keep their shape at any page resolution: the ratio a panel is drawn at
-// (SlotAspect) and the rectangle it is cropped into (Rects) always agree.
+// The page geometry, in the proportions of a Japanese manga page: a thin outer margin,
+// narrow gutters between the panels of a tier and a wider gap between tiers, so a tier reads
+// as one row and the eye drops to the next only at the wide gap. They are fractions rather
+// than pixels so the slots keep their shape at any page resolution: the ratio a panel is
+// drawn at (SlotAspect) and the rectangle it is cropped into (Rects) always agree.
+//
+// Through v1.14.0 the margin was 4% and every gutter 2% of the page width. The wide white
+// frame made the art small, and with gutters across and down the same width the tiers did
+// not read as rows. A slot of a work laid out then changes shape by at most about 8% (a short
+// tier on a 9:16 page, whose tier gaps grew), so composing it again crops its panel a little
+// differently from the center and nothing has to be drawn again
+// (TestEarlierGeometryStillFitsItsPanels).
 const (
-	// PageMarginRatio is the white margin around the panels.
-	PageMarginRatio = 0.04
-	// PageGutterRatio is the white space between two panels, across and down.
-	PageGutterRatio = 0.02
+	// PageMarginRatio is the white margin on all four sides of the page, as a fraction of
+	// the page width.
+	PageMarginRatio = 0.025
+	// PageGutterRatio is the white space between two panels side by side in a tier, as a
+	// fraction of the page width.
+	PageGutterRatio = 0.012
+	// PageTierGapRatio is the white space between two tiers, as a fraction of the page
+	// height.
+	PageTierGapRatio = 0.022
 )
 
 // PageLayout is the arrangement of one page: tiers from top to bottom, each holding its
@@ -110,14 +124,16 @@ type SlotRect struct {
 
 // Rects places the layout on a page canvas of the given size and returns every panel's
 // rectangle in reading order. rightToLeft puts each tier's first panel on the right.
-// Margins and gutters are PageMarginRatio and PageGutterRatio of the page width, and the
-// rectangles tile the area between them exactly (no rounding gap is left over).
+// The margin is PageMarginRatio and the gutters within a tier PageGutterRatio of the page
+// width, the gaps between tiers PageTierGapRatio of its height, and the rectangles tile the
+// area between them exactly (no rounding gap is left over).
 func (l PageLayout) Rects(size image.Point, rightToLeft bool) []SlotRect {
 	if len(l.Tiers) == 0 || size.X <= 0 || size.Y <= 0 {
 		return nil
 	}
 	margin := float64(size.X) * PageMarginRatio
 	gutter := float64(size.X) * PageGutterRatio
+	tierGap := float64(size.Y) * PageTierGapRatio
 	contentW := float64(size.X) - 2*margin
 	contentH := float64(size.Y) - 2*margin
 
@@ -125,7 +141,7 @@ func (l PageLayout) Rects(size image.Point, rightToLeft bool) []SlotRect {
 	for i, tier := range l.Tiers {
 		heights[i] = weightOrOne(tier.Height)
 	}
-	rows := splitSpan(margin, contentH, gutter, heights)
+	rows := splitSpan(margin, contentH, tierGap, heights)
 
 	var rects []SlotRect
 	for i, tier := range l.Tiers {
