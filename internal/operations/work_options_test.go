@@ -89,7 +89,7 @@ func TestGenerateOutlineRejectsBadWorkChoicesBeforeCallingTheModel(t *testing.T)
 	t.Parallel()
 	tests := map[string]ports.OutlineRequest{
 		"undefined cast member": {SourceText: "x", Model: "m", CharacterIDs: []string{"sora", "nobody"}},
-		"unsupported ratio":     {SourceText: "x", Model: "m", AspectRatio: "5:4"},
+		"unsupported ratio":     {SourceText: "x", Model: "m", AspectRatio: "7:5"},
 	}
 	for name, req := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -133,7 +133,7 @@ func TestChapterScriptKeepsTheWorkToItsCast(t *testing.T) {
 	t.Parallel()
 	ai := &fakeContentGenerator{text: castChapterJSON}
 	p := &fakeScriptPrompt{}
-	r := NewChapterScriptRunner(p, ai, workCast(t), 0, 0)
+	r := NewChapterScriptRunner(p, ai, workCast(t), 0, 0, nil)
 	state := outlineState()
 	state.Cast = []string{"sora", "umi"}
 	state.Lang = "en"
@@ -169,7 +169,7 @@ func TestChapterScriptPanelLimitRidesOnTheCall(t *testing.T) {
 	t.Parallel()
 	ai := &fakeContentGenerator{text: castChapterJSON}
 	p := &fakeScriptPrompt{}
-	r := NewChapterScriptRunner(p, ai, workCast(t), 0, 0)
+	r := NewChapterScriptRunner(p, ai, workCast(t), 0, 0, nil)
 
 	state, err := r.GenerateChapterScript(context.Background(), outlineState(), "ch01",
 		ports.ChapterScriptOptions{Model: "m", MaxPanels: 2})

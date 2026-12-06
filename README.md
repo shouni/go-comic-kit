@@ -48,6 +48,9 @@ It keeps every piece of state of one work in a single state document (`MangaStat
 * **🎬 Keyframes from a shot list**
   `ImportShotList` turns a shot list you wrote (cut ID, shot, setting, what the still shows, who appears) into a state of standalone stills, one panel per cut, without any text generation. The panels are then drawn with the same panel operations, so character consistency, seeds and regeneration all carry over; the prompt implementation is told the state's purpose and ratio, so it can word a full-frame still instead of a comic panel. Such a state has no pages ([details](docs/schema.md#keyframes-purpose-keyframes)).
 
+* **📜 A script you wrote, pages included**
+  `ImportScript` takes a whole comic script written outside the kit (chapters, pages, tiers and panels, with shot, setting, characters and dialogue) and records it without any text generation, page breaks and tier layouts included. Each tier lists its panels with relative widths (a 6:4 tier, say), and every panel is drawn at the image ratio nearest its slot, so placing it on the page crops very little. A generated script gets a planned layout the same way when its chapter is written ([details](docs/schema.md#page-layouts)).
+
 * **🔂 Deduplicated AI calls**
   Concurrent identical text/image generation requests are collapsed into one API call by `singleflight` (against Cloud Tasks' at-least-once delivery and retries). Only in-flight calls within the process are covered; durable idempotency is the app's decision, made with `GenerationRecord`.
 

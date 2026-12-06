@@ -157,6 +157,12 @@ type PagePromptData struct {
 	// AspectRatio is the ratio the page is generated at (already resolved, never empty), so
 	// the implementation can word the page's shape instead of assuming a portrait page.
 	AspectRatio string
+	// Layout is the page's tier layout: the recorded one, or one planned for this call with
+	// the PanelWeigher when the state has none (a work made before layouts were recorded).
+	// Its slots list the same panels as Panels, in the same order. The panels were drawn at
+	// the shape of their slots when the layout was recorded before they were drawn, so an
+	// implementation should place them as it says.
+	Layout *comic.PageLayout
 }
 
 // PagePrompt is the contract that builds the page composition prompt.

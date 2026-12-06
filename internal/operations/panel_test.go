@@ -329,7 +329,7 @@ func TestGeneratePanelResolvesLayoutPerCall(t *testing.T) {
 	})
 
 	for name, opts := range map[string]ports.GenerateOptions{
-		"unsupported ratio":      {Model: "m", AspectRatio: "4:3"},
+		"unsupported ratio":      {Model: "m", AspectRatio: "7:5"},
 		"unsupported resolution": {Model: "m", ImageSize: "4K"},
 	} {
 		t.Run(name, func(t *testing.T) {

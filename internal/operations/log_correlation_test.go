@@ -112,7 +112,7 @@ func TestChapterScriptLogsCarryCallerContext(t *testing.T) {
 	}
 
 	ai := &fakeContentGenerator{text: correlationChapterJSON}
-	runner := NewChapterScriptRunner(&fakeScriptPrompt{}, ai, cm, 1, 0)
+	runner := NewChapterScriptRunner(&fakeScriptPrompt{}, ai, cm, 1, 0, nil)
 
 	ctx := context.WithValue(context.Background(), correlationKey{}, "job-1")
 	state := outlineState()

@@ -58,7 +58,7 @@ func newChapterRunner(t *testing.T, ai *fakeContentGenerator) (*ChapterScriptRun
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
 	}
-	return NewChapterScriptRunner(p, ai, cm, 0, 0), p
+	return NewChapterScriptRunner(p, ai, cm, 0, 0, nil), p
 }
 
 func TestGenerateChapterScriptAssignsIDsAndReplacesPanels(t *testing.T) {

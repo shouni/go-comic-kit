@@ -61,7 +61,7 @@ func newChapterRunnerWithCast(t *testing.T, ai *fakeContentGenerator, ids ...str
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
 	}
-	return NewChapterScriptRunner(p, ai, cm, 0, 0)
+	return NewChapterScriptRunner(p, ai, cm, 0, 0, nil)
 }
 
 func TestGenerateChapterScriptNormalizesDialogues(t *testing.T) {

@@ -72,7 +72,7 @@ func (pr *PanelImageRunner) GeneratePanel(ctx context.Context, state *comic.Mang
 		return nil, fmt.Errorf("%w: panel %q", ports.ErrNotFound, panelID)
 	}
 
-	record, err := pr.renderPanel(ctx, panel, state.Purpose, opts)
+	record, err := pr.renderPanel(ctx, state, panel, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -82,19 +82,23 @@ func (pr *PanelImageRunner) GeneratePanel(ctx context.Context, state *comic.Mang
 }
 
 // renderPanel generates and saves one panel's image and returns its generation record.
-// purpose is the state's (MangaState.Purpose), handed to the prompt implementation.
-// It only reads panel and never writes to it, so it can be called in parallel for
-// different targets (the caller alone applies the record; see GenerateAllPanels).
-func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel, purpose string, opts ports.GenerateOptions) (*comic.GenerationRecord, error) {
+// It only reads state and panel and never writes to them, so it can be called in parallel
+// for different targets (the caller alone applies the record; see GenerateAllPanels).
+//
+// The requested ratio is the page's. A panel whose page has a recorded layout is drawn at
+// the accepted ratio nearest its slot instead (panelAspectRatio), so the page loses only a
+// thin strip when the panel is cropped into place.
+func (pr *PanelImageRunner) renderPanel(ctx context.Context, state *comic.MangaState, panel *comic.Panel, opts ports.GenerateOptions) (*comic.GenerationRecord, error) {
 	panelID := panel.ID
 
 	if err := requireModel(opts.Model, "panel image"); err != nil {
 		return nil, err
 	}
-	aspectRatio, err := resolveAspectRatio(opts.AspectRatio, layout.DefaultAspectRatio)
+	pageRatio, err := resolveAspectRatio(opts.AspectRatio, layout.DefaultAspectRatio)
 	if err != nil {
 		return nil, err
 	}
+	aspectRatio := panelAspectRatio(state, panelID, pageRatio)
 	imageSize, err := resolveImageSize(opts.ImageSize, layout.ImageSize1K)
 	if err != nil {
 		return nil, err
@@ -102,7 +106,7 @@ func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel,
 
 	seed := resolveSeedChain(opts.Seed, panel.Generation, pr.characters, panel.Characters)
 
-	set, images, err := pr.buildRequest(ctx, panel, opts, aspectRatio, purpose)
+	set, images, err := pr.buildRequest(ctx, state, panel, opts, aspectRatio)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +173,7 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 	records, errs := runBatch(ctx, pr.maxConcurrency, targets,
 		func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
 			panel := &state.Panels[index]
-			record, err := pr.renderPanel(ctx, panel, state.Purpose, single)
+			record, err := pr.renderPanel(ctx, state, panel, single)
 			if err != nil {
 				return nil, fmt.Errorf("panel %q: %w", panel.ID, err)
 			}
@@ -196,7 +200,7 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 // buildRequest builds the prompt set and reference images for either edit mode or
 // normal generation. Assembling the prompt text is left to the ports.PanelPrompt
 // implementation; this only conveys "whose reference images were attached, in what order".
-func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio, purpose string) (promptSet, []string, error) {
+func (pr *PanelImageRunner) buildRequest(ctx context.Context, state *comic.MangaState, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio string) (promptSet, []string, error) {
 	if opts.EditPrompt != "" {
 		if panel.Generation == nil || panel.Generation.ImageURL == "" {
 			return promptSet{}, nil, fmt.Errorf("%w: panel %q has no generated image to edit", ports.ErrInvalidRequest, panel.ID)
@@ -245,7 +249,7 @@ func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel
 		Sheets:      sheetRefs,
 		StyleMode:   opts.StyleMode,
 		AspectRatio: aspectRatio,
-		Purpose:     purpose,
+		Purpose:     state.Purpose,
 	}))
 	if err != nil {
 		return promptSet{}, nil, err

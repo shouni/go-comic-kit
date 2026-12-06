@@ -117,6 +117,81 @@ type ShotListImporter interface {
 	ImportShotList(ctx context.Context, req ShotListRequest) (*comic.MangaState, error)
 }
 
+// ScriptRequest is the input to ImportScript: a whole comic script the caller wrote,
+// imported as is with no text generation. Page breaks and the tier layout of every page are
+// the caller's, so nothing is paginated or planned.
+type ScriptRequest struct {
+	// Title and Description are recorded on the state.
+	Title       string
+	Description string
+	// Chapters are the script's chapters, in order (at least one). Each gets a
+	// server-assigned ID (ch01 …) and its panels ch01-p01 … in reading order.
+	Chapters []ScriptChapter
+	// CharacterIDs is the cast (MangaState.Cast), treated as in OutlineRequest.CharacterIDs.
+	CharacterIDs []string
+	// Lang, AspectRatio and StyleMode are recorded on the state as OutlineRequest records
+	// them (an unsupported ratio is ErrInvalidRequest).
+	Lang        string
+	AspectRatio string
+	StyleMode   string
+	// PageComposition is recorded as MangaState.PageComposition (one of
+	// comic.PageCompositions, or empty for the model).
+	PageComposition string
+}
+
+// ScriptChapter is one chapter of a provided script.
+type ScriptChapter struct {
+	Title   string
+	Summary string
+	// Pages are the chapter's pages, in order (at least one). A page never spans two
+	// chapters, as in a generated script.
+	Pages []ScriptPage
+}
+
+// ScriptPage is one page: its tiers from top to bottom (1 to comic.MaxLayoutTiers, with at
+// most comic.MaxLayoutPanels panels in all).
+type ScriptPage struct {
+	Tiers []ScriptTier
+}
+
+// ScriptTier is one tier of a page: its panels in reading order (1 to
+// comic.MaxLayoutTierPanels), side by side.
+type ScriptTier struct {
+	// Height is the tier's relative height (comic.LayoutTier.Height; 0 means 1).
+	Height float64
+	Panels []ScriptPanel
+}
+
+// ScriptPanel is one panel of a provided script.
+type ScriptPanel struct {
+	// ID is the caller's own ID of the panel (required, unique within the script), recorded as
+	// Panel.SourceID. The panel itself gets a server-assigned ID as always.
+	ID string
+	// Width is the panel's relative width in its tier (comic.LayoutSlot.Width; 0 means 1).
+	Width float64
+	// Shot, Setting and VisualAnchor are as in comic.Panel. VisualAnchor is required.
+	Shot         string
+	Setting      string
+	VisualAnchor string
+	// Characters go through the same cleanup as a chapter script's (see Shot.Characters for
+	// prominence).
+	Characters []comic.PanelCharacter
+	// Dialogues go through the same cleanup as a chapter script's: blank lines are dropped and
+	// an unknown speaker becomes narration (a lyric keeps its kind). A kind outside the
+	// comic.DialogueKind* constants is ErrInvalidRequest.
+	Dialogues []comic.DialogueLine
+}
+
+// ScriptImporter is the contract that turns a caller's comic script into a new state: the
+// chapters, panels, page breaks and page layouts exactly as written
+// (MangaState.ScriptSource = comic.ScriptSourceProvided). Nothing is generated; panels and
+// pages are then made with PanelImageGenerator and PageImageComposer like any other work's.
+// ChapterScriptGenerator refuses such a state, since a generated chapter would replace the
+// caller's.
+type ScriptImporter interface {
+	ImportScript(ctx context.Context, req ScriptRequest) (*comic.MangaState, error)
+}
+
 // DesignOverride is a one-off override that swaps a character's reference image and
 // visual_cues for a single call. It does not change the character definition
 // (characters.json) itself. When ReferenceURL / VisualCues is empty, that field alone
@@ -294,4 +369,5 @@ type Operations struct {
 	Panel         PanelImageGenerator
 	Page          PageImageComposer
 	ShotList      ShotListImporter
+	Script        ScriptImporter
 }

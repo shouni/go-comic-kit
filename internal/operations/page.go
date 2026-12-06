@@ -26,6 +26,7 @@ type PageImageRunner struct {
 	writer         remoteio.Writer
 	maxConcurrency int
 	cacheControl   string
+	weigher        ports.PanelWeigher
 }
 
 var _ ports.PageImageComposer = (*PageImageRunner)(nil)
@@ -42,6 +43,8 @@ type PageImageRunnerArgs struct {
 	MaxConcurrency int
 	// CacheControl is the Cache-Control used when saving (ports.Config.CacheControl).
 	CacheControl string
+	// Weigher plans a layout for a page that has none recorded (nil weighs every panel 1.0).
+	Weigher ports.PanelWeigher
 }
 
 // NewPageImageRunner initializes the runner with its dependencies injected.
@@ -56,6 +59,7 @@ func NewPageImageRunner(args PageImageRunnerArgs) *PageImageRunner {
 		writer:         args.Writer,
 		maxConcurrency: args.MaxConcurrency,
 		cacheControl:   args.CacheControl,
+		weigher:        args.Weigher,
 	}
 }
 
@@ -110,7 +114,8 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 	}
 	seed := resolveSeedChain(opts.Seed, prevGeneration, pg.characters, panels[0].Characters)
 
-	set, images, err := pg.buildRequest(ctx, page, panels, existing, opts, aspectRatio, state.Lang)
+	pageLayout := layoutForPage(state, pg.weigher, page, panels)
+	set, images, err := pg.buildRequest(ctx, page, panels, existing, opts, aspectRatio, state.Lang, &pageLayout)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +237,7 @@ func uniquePageNumbers(panels []comic.Panel) []int {
 // buildRequest builds the prompt set and reference images for either edit mode or page
 // composition. Assembling the prompt text is left to the ports.PagePrompt
 // implementation; this only conveys "which image was attached at which position".
-func (pg *PageImageRunner) buildRequest(ctx context.Context, page int, panels []comic.Panel, existing *comic.PageArtifact, opts ports.GenerateOptions, aspectRatio, lang string) (promptSet, []string, error) {
+func (pg *PageImageRunner) buildRequest(ctx context.Context, page int, panels []comic.Panel, existing *comic.PageArtifact, opts ports.GenerateOptions, aspectRatio, lang string, pageLayout *comic.PageLayout) (promptSet, []string, error) {
 	if opts.EditPrompt != "" {
 		if existing == nil || existing.Generation == nil || existing.Generation.ImageURL == "" {
 			return promptSet{}, nil, fmt.Errorf("%w: page %d has no composed image to edit", ports.ErrInvalidRequest, page)
@@ -253,6 +258,7 @@ func (pg *PageImageRunner) buildRequest(ctx context.Context, page int, panels []
 		StyleMode:     opts.StyleMode,
 		Lang:          lang,
 		AspectRatio:   aspectRatio,
+		Layout:        pageLayout,
 	}))
 	if err != nil {
 		return promptSet{}, nil, err

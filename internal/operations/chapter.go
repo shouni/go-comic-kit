@@ -19,18 +19,21 @@ type ChapterScriptRunner struct {
 	characters       *comic.Characters
 	maxPanels        int
 	maxPanelsPerPage int
+	weigher          ports.PanelWeigher
 }
 
 var _ ports.ChapterScriptGenerator = (*ChapterScriptRunner)(nil)
 
 // NewChapterScriptRunner initializes the runner with its dependencies injected. Values of
-// 0 or less use ports.DefaultMaxPanelsPerChapter / comic.DefaultMaxPanelsPerPage.
+// 0 or less use ports.DefaultMaxPanelsPerChapter / comic.DefaultMaxPanelsPerPage. weigher
+// plans the layouts of the chapter's pages; nil weighs every panel 1.0.
 func NewChapterScriptRunner(
 	prompt ports.ChapterScriptPrompt,
 	aiClient StructuredGenerator,
 	characters *comic.Characters,
 	maxPanels int,
 	maxPanelsPerPage int,
+	weigher ports.PanelWeigher,
 ) *ChapterScriptRunner {
 	if maxPanels <= 0 {
 		maxPanels = ports.DefaultMaxPanelsPerChapter
@@ -44,6 +47,7 @@ func NewChapterScriptRunner(
 		characters:       characters,
 		maxPanels:        maxPanels,
 		maxPanelsPerPage: maxPanelsPerPage,
+		weigher:          weigher,
 	}
 }
 
@@ -68,6 +72,10 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	if state.IsKeyframes() {
 		// Its panels are the caller's imported cuts; a generated script would replace them.
 		return nil, fmt.Errorf("%w: a keyframe state has no chapter script to generate", ports.ErrInvalidRequest)
+	}
+	if state.IsProvidedScript() {
+		// The caller wrote the script, page breaks and layouts; a generated chapter would replace them.
+		return nil, fmt.Errorf("%w: a provided script has no chapter script to generate", ports.ErrInvalidRequest)
 	}
 	chapter := state.ChapterByID(chapterID)
 	if chapter == nil {
@@ -125,7 +133,7 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 			Setting:      p.Setting,
 			VisualAnchor: p.VisualAnchor,
 			Characters:   normalizePanelCharacters(ctx, r.characters, state, chapterID, p.Characters),
-			Dialogues:    r.normalizeDialogues(ctx, state, chapterID, p.Dialogues),
+			Dialogues:    normalizeDialogues(ctx, r.characters, state, chapterID, p.Dialogues),
 		})
 	}
 
@@ -133,40 +141,15 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 		return nil, fmt.Errorf("%w: chapter %q", ports.ErrNotFound, chapterID)
 	}
 	state.Repaginate(r.maxPanelsPerPage)
+	// The layout is decided now, before any panel is drawn, so each panel can be drawn at the
+	// shape of its slot (see PanelImageRunner). Repaginate dropped the layouts it invalidated;
+	// only those (this chapter's pages) are planned again.
+	planMissingLayouts(state, r.weigher, state.PagesForChapter(chapterID))
 	state.UpdatedAt = time.Now().UTC()
 
 	slog.InfoContext(ctx, "ChapterScriptRunner: generated chapter script",
 		"chapter", chapterID, "panels", len(panels))
 	return state, nil
-}
-
-// normalizeDialogues validates and normalizes the dialogue in the AI output.
-// Lines with empty text are removed, and a speaker ID missing from characters.json (or
-// outside the work's cast) is treated as narration. A sung line (DialogueKindLyric) only
-// loses the speaker: it needs none, and turning it into a caption box would change how
-// it is drawn. Putting an unknown ID into the page composition prompt as a
-// speaker name would get the raw ID drawn where the character's name belongs; this
-// follows the same invariant as character IDs: "validate an AI-supplied ID before
-// using it".
-func (r *ChapterScriptRunner) normalizeDialogues(ctx context.Context, state *comic.MangaState, chapterID string, lines []comic.DialogueLine) []comic.DialogueLine {
-	result := make([]comic.DialogueLine, 0, len(lines))
-	for _, line := range lines {
-		line.Text = strings.TrimSpace(line.Text)
-		if line.Text == "" {
-			continue
-		}
-		line.SpeakerID = strings.TrimSpace(line.SpeakerID)
-		if line.SpeakerID != "" && !knownCharacter(r.characters, state, line.SpeakerID) {
-			slog.WarnContext(ctx, "dropping unknown speaker ID",
-				"chapter", chapterID, "speaker_id", line.SpeakerID, "kind", line.Kind)
-			line.SpeakerID = ""
-			if line.Kind != comic.DialogueKindLyric {
-				line.Kind = comic.DialogueKindNarration
-			}
-		}
-		result = append(result, line)
-	}
-	return result
 }
 
 // outlineDigest builds the list of the whole outline (for context), marking the target chapter.

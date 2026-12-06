@@ -24,7 +24,7 @@ Per-call values are validated by each operation before it runs, returning `ErrIn
 | --- | --- | --- |
 | `Model` | `OutlineRequest` / `ChapterScriptOptions` / `GenerateOptions` / `BatchOptions` / `DesignSheetRequest` | **Required** (empty is `ErrInvalidRequest`) |
 | `StyleMode` | `GenerateOptions` / `BatchOptions` / `DesignSheetRequest` | Empty means the prompt implementation's default |
-| `AspectRatio` | Same as above | Empty means `3:4`. **Keep it the same** for panels, pages and sheets; otherwise the drift suppression from reference images is silently disabled |
+| `AspectRatio` | Same as above | Empty means `3:4`. **Keep it the same** for panels, pages and sheets; otherwise the drift suppression from reference images is silently disabled. Accepted: `1:1 3:4 9:16 16:9 2:3 3:2 4:3 4:5 5:4 21:9` (every ratio the Gemini image models draw). A panel on a page with a recorded layout is drawn at the ratio nearest its slot; its character reference falls back to the ratio-agnostic one when none matches |
 | `ImageSize` | Same as above | Empty means 1K for panels and 2K for pages and sheets |
 | `CharacterIDs` | `OutlineRequest` | Empty means every defined character. Recorded as `MangaState.Cast` and applied to every chapter script. An undefined ID is `ErrInvalidRequest` |
 | `Lang` | `OutlineRequest` | Recorded as `MangaState.Lang` and handed to the outline, chapter and page prompt implementations. The kit does not interpret it |
@@ -59,6 +59,7 @@ For images, `PanelPromptData.SubjectIDs` and `PagePromptData.CharacterFile` / `P
 | `Reader` / `Writer` | `ports.ContentReader` / `remoteio.Writer` (reading the manuscript, saving artifacts) |
 | `AIClient` | The `gemini.Generator` used for both script and image generation (shared by design sheets, panels and pages) |
 | `Characters` | `*comic.Characters` (go-character-kit's `characters.json`) |
+| `PanelWeigher` | Optional `ports.PanelWeigher`: how much area a panel wants when a page's tier layout is planned (wide shots, shouts and scene changes more, silent close-ups less). The kit holds the geometry, the app the vocabulary of shots; nil weighs every panel 1.0 |
 
 `Characters` is required by `workflow.New` and not read by `workflow.NewKit`, which takes the roster per `Kit.Operations` call instead (one Kit, one call guard, any number of rosters).
 

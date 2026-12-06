@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,7 +64,7 @@ func (r *ShotListRunner) ImportShotList(ctx context.Context, req ports.ShotListR
 
 	panels := make([]comic.Panel, 0, len(req.Shots))
 	for i, shot := range req.Shots {
-		characters, err := shotCharacters(shot)
+		characters, err := callerCharacters("shot "+strconv.Quote(shot.ID), shot.Characters)
 		if err != nil {
 			return nil, err
 		}
@@ -108,25 +108,4 @@ func validateShotIDs(shots []ports.Shot) error {
 		}
 	}
 	return nil
-}
-
-// shotCharacters returns a copy of the cut's characters with the caller's prominence checked.
-// An empty prominence means primary, since a character named in a cut is usually its subject;
-// an unknown value is refused rather than guessed, because it decides whether her reference
-// image is attached.
-func shotCharacters(shot ports.Shot) ([]comic.PanelCharacter, error) {
-	characters := slices.Clone(shot.Characters)
-	for i := range characters {
-		characters[i].CharacterID = strings.TrimSpace(characters[i].CharacterID)
-		switch characters[i].Prominence {
-		case "":
-			characters[i].Prominence = comic.ProminencePrimary
-		case comic.ProminencePrimary, comic.ProminenceSecondary, comic.ProminenceBackground:
-		default:
-			return nil, fmt.Errorf("%w: shot %q: prominence %q must be one of %s / %s / %s",
-				ports.ErrInvalidRequest, shot.ID, characters[i].Prominence,
-				comic.ProminencePrimary, comic.ProminenceSecondary, comic.ProminenceBackground)
-		}
-	}
-	return characters, nil
 }

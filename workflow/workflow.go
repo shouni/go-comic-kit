@@ -1,5 +1,5 @@
 // Package workflow provides the DI layer that assembles every go-comic-kit operation
-// (outline, chapter script, shot list import, design sheet, panel, page) from the
+// (outline, chapter script, shot list import, script import, design sheet, panel, page) from the
 // configuration and clients.
 //
 // New builds everything at once. A consumer whose character roster changes while it runs
@@ -46,6 +46,10 @@ type Args struct {
 	DesignSheetPrompt   ports.DesignSheetPrompt
 	PanelPrompt         ports.PanelPrompt
 	PagePrompt          ports.PagePrompt
+
+	// PanelWeigher weighs panels when a page's tier layout is planned (optional). Without
+	// one every panel weighs 1.0, which still gives a layout but not one shaped by the shots.
+	PanelWeigher ports.PanelWeigher
 }
 
 // Kit holds what every set of operations shares: one call guard (the spacing between AI
@@ -116,7 +120,7 @@ func (k *Kit) Operations(characters *comic.Characters) (*ports.Operations, error
 		),
 		ChapterScript: operations.NewChapterScriptRunner(
 			args.ChapterScriptPrompt, k.text, characters,
-			cfg.MaxPanelsPerChapter, cfg.MaxPanelsPerPage,
+			cfg.MaxPanelsPerChapter, cfg.MaxPanelsPerPage, args.PanelWeigher,
 		),
 		DesignSheet: operations.NewDesignSheetRunner(operations.DesignSheetRunnerArgs{
 			Prompt:       args.DesignSheetPrompt,
@@ -140,8 +144,10 @@ func (k *Kit) Operations(characters *comic.Characters) (*ports.Operations, error
 			Writer:         args.Writer,
 			MaxConcurrency: cfg.MaxConcurrency,
 			CacheControl:   cfg.CacheControl,
+			Weigher:        args.PanelWeigher,
 		}),
 		ShotList: operations.NewShotListRunner(characters),
+		Script:   operations.NewScriptRunner(characters),
 	}, nil
 }
 
