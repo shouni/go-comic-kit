@@ -145,6 +145,7 @@ ops, err := kit.Operations(currentRoster)
 | [設定と差し替え (Config / DI)](docs/configuration.md) | `ports.Config`、プロンプトの DI、`workflow.Args` の依存 |
 | [操作セット (Operations)](docs/operations.md) | 各操作（カット表の取り込みを含む）と一括生成、呼び出し単位の上書き、エラーの分類 |
 | [成果物の配置 (asset)](docs/assets.md) | 保存パスの規約とファイル名の生成 |
+| [非推奨 (Deprecations)](docs/deprecations.md) | v1 で非推奨にした名前と置き換え先、v2 で削除するもの |
 
 ---
 

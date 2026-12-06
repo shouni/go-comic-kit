@@ -2,7 +2,10 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -57,6 +60,47 @@ func runBatch[T any](
 	_ = eg.Wait()
 
 	return results, errs
+}
+
+// batchJob is one batch of panels or pages: what to call the items in the log, which
+// items to run, how to render one, and how to record a success on the state.
+type batchJob[T any] struct {
+	what           string // "panel" or "page", for the log lines
+	chapterID      string
+	maxConcurrency int
+	targets        []int
+	render         func(ctx context.Context, target int) (T, error)
+	// apply records one success on the state; it runs after every render has finished,
+	// so it needs no lock.
+	apply func(target int, result T)
+}
+
+// runBatchJob is the scaffolding shared by GenerateAllPanels and ComposeAllPages: log the
+// start, render every target with runBatch, record the successes, touch UpdatedAt when
+// anything was recorded, log the outcome, and return the joined errors. A zero result
+// (a nil pointer) counts as a failure.
+func runBatchJob[T comparable](ctx context.Context, state *comic.MangaState, job batchJob[T]) (*comic.MangaState, error) {
+	slog.InfoContext(ctx, "Starting batch "+job.what+" run",
+		job.what+"s", len(job.targets), "chapter", job.chapterID, "concurrency", job.maxConcurrency)
+
+	results, errs := runBatch(ctx, job.maxConcurrency, job.targets, job.render)
+
+	var zero T
+	applied := 0
+	for i, target := range job.targets {
+		if results[i] == zero {
+			continue
+		}
+		job.apply(target, results[i])
+		applied++
+	}
+	if applied > 0 {
+		state.UpdatedAt = time.Now().UTC()
+	}
+
+	slog.InfoContext(ctx, "Batch "+job.what+" run completed",
+		"succeeded", applied, "failed", len(job.targets)-applied)
+	return state, errors.Join(errs...)
 }
 
 // validateBatchChapter checks that BatchOptions.ChapterID exists in the state.

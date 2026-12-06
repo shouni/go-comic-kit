@@ -2,11 +2,9 @@ package operations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"time"
 
 	"github.com/shouni/go-comic-kit/comic"
 
@@ -203,34 +201,21 @@ func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.Man
 	// Recorded before the parallel part, which only reads the state.
 	recordLaidLayouts(state, pg.weigher, targets)
 
-	slog.InfoContext(ctx, "Starting batch page composition",
-		"pages", len(targets), "chapter", opts.ChapterID, "concurrency", pg.maxConcurrency)
-
 	single := itemOptions(opts)
-	artifacts, errs := runBatch(ctx, pg.maxConcurrency, targets,
-		func(ctx context.Context, page int) (*comic.PageArtifact, error) {
+	return runBatchJob(ctx, state, batchJob[*comic.PageArtifact]{
+		what:           "page",
+		chapterID:      opts.ChapterID,
+		maxConcurrency: pg.maxConcurrency,
+		targets:        targets,
+		render: func(ctx context.Context, page int) (*comic.PageArtifact, error) {
 			artifact, err := pg.renderPage(ctx, state, page, single)
 			if err != nil {
 				return nil, fmt.Errorf("page %d: %w", page, err)
 			}
 			return artifact, nil
-		})
-
-	applied := 0
-	for _, artifact := range artifacts {
-		if artifact == nil {
-			continue
-		}
-		state.SetPageArtifact(*artifact)
-		applied++
-	}
-	if applied > 0 {
-		state.UpdatedAt = time.Now().UTC()
-	}
-
-	slog.InfoContext(ctx, "Batch page composition completed",
-		"succeeded", applied, "failed", len(targets)-applied)
-	return state, errors.Join(errs...)
+		},
+		apply: func(_ int, artifact *comic.PageArtifact) { state.SetPageArtifact(*artifact) },
+	})
 }
 
 // uniquePageNumbers returns the page numbers appearing in the panels, without duplicates, in ascending order.

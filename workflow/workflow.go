@@ -89,9 +89,6 @@ func NewKit(args Args) (*Kit, error) {
 
 	cfg := args.Config
 	cfg.ApplyDefaults()
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
 
 	// Spacing between AI calls is gathered into one guard for the whole kit
 	// (quota is per project, not per kind of operation or per roster).

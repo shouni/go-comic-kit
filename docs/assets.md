@@ -6,13 +6,13 @@ The `asset` package is the **only decider** of where generated artifacts are sav
 
 | Function | Path returned |
 | --- | --- |
-| `asset.StatePath(baseDir)` | The state document (`comic_state.json`) |
-| `asset.PanelImagePath(baseDir, panelID, ext)` | A panel image (`images/panel_{id}{ext}`) |
-| `asset.PageImagePath(baseDir, page, ext)` | A page image (`images/comic_page_{n}{ext}`) |
-| `asset.DesignSheetPath(baseDir, characterIDs, jobID, ext)` | A design sheet (`character/{tag}/{jobID}{ext}`) |
-| `asset.CharacterDesignPrefix(baseDir, characterID)` | The directory of one character's sheets (used for history listings) |
+| `asset.StateLocation(baseDir)` | The state document (`comic_state.json`) |
+| `asset.PanelImageLocation(baseDir, panelID, ext)` | A panel image (`images/panel_{id}{ext}`) |
+| `asset.PageImagePath(baseDir, page, ext)` | A page image (`images/comic_page_{n}{ext}`); an error for a page below 1 |
+| `asset.DesignSheetLocation(baseDir, characterIDs, jobID, ext)` | A design sheet (`character/{tag}/{jobID}{ext}`) |
+| `asset.CharacterDesignLocation(baseDir, characterID)` | The directory of one character's sheets (used for history listings) |
 
-`DesignSheetPath` takes a set of character IDs (several for a combined sheet), while `CharacterDesignPrefix` takes a **single character ID**.
+`DesignSheetLocation` takes a set of character IDs (several for a combined sheet), while `CharacterDesignLocation` takes a **single character ID**. The older `StatePath` / `PanelImagePath` / `DesignSheetPath` / `CharacterDesignPrefix` return the same paths with an always-nil error and are deprecated ([Deprecations](deprecations.md)).
 
 For the three functions that take an extension (`ext`), always pass **a value decided from the generated MIME type** (`imagePorts.ExtensionByMIMEType(resp.MimeType)`). Save paths stay in URLs and history, so an extension that contradicts the contents cannot be fixed later.
 

@@ -2,12 +2,10 @@ package operations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/shouni/go-comic-kit/comic"
 
@@ -129,7 +127,7 @@ func (pr *PanelImageRunner) renderPanel(ctx context.Context, state *comic.MangaS
 		Images:         images,
 		CacheControl:   pr.cacheControl,
 		PathFor: func(mimeType string) (string, error) {
-			return asset.PanelImagePath(opts.OutputDir, panelID, imagegen.ExtensionByMIMEType(mimeType))
+			return asset.PanelImageLocation(opts.OutputDir, panelID, imagegen.ExtensionByMIMEType(mimeType)), nil
 		},
 	})
 	if err != nil {
@@ -166,35 +164,22 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 		return state, nil
 	}
 
-	slog.InfoContext(ctx, "Starting batch panel generation",
-		"panels", len(targets), "chapter", opts.ChapterID, "concurrency", pr.maxConcurrency)
-
 	single := itemOptions(opts)
-	records, errs := runBatch(ctx, pr.maxConcurrency, targets,
-		func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
+	return runBatchJob(ctx, state, batchJob[*comic.GenerationRecord]{
+		what:           "panel",
+		chapterID:      opts.ChapterID,
+		maxConcurrency: pr.maxConcurrency,
+		targets:        targets,
+		render: func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
 			panel := &state.Panels[index]
 			record, err := pr.renderPanel(ctx, state, panel, single)
 			if err != nil {
 				return nil, fmt.Errorf("panel %q: %w", panel.ID, err)
 			}
 			return record, nil
-		})
-
-	applied := 0
-	for i, index := range targets {
-		if records[i] == nil {
-			continue
-		}
-		state.Panels[index].Generation = records[i]
-		applied++
-	}
-	if applied > 0 {
-		state.UpdatedAt = time.Now().UTC()
-	}
-
-	slog.InfoContext(ctx, "Batch panel generation completed",
-		"succeeded", applied, "failed", len(targets)-applied)
-	return state, errors.Join(errs...)
+		},
+		apply: func(index int, record *comic.GenerationRecord) { state.Panels[index].Generation = record },
+	})
 }
 
 // buildEdit builds an edit prompt, with the panel and the work's purpose when the prompt

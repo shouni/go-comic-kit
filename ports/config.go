@@ -86,8 +86,10 @@ func (c *Config) ApplyDefaults() {
 
 // Validate checks that the configuration is valid.
 //
-// Currently it rejects nothing (see ErrConfigInvalid for why). The hook that workflow.New
-// calls is kept as the place for checks if required fields return to the configuration.
+// It rejects nothing (see ErrConfigInvalid for why).
+//
+// Deprecated: It always returns nil and the kit no longer calls it; ApplyDefaults is the
+// whole configuration step. Removed in v2.
 func (c *Config) Validate() error {
 	return nil
 }
