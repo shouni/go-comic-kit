@@ -93,6 +93,13 @@ func TestRectsTileThePageInsideTheMargins(t *testing.T) {
 	if got := b.Min.X - c.Max.X; abs(got-gutter) > 1 {
 		t.Errorf("gutter = %d, want %d", got, gutter)
 	}
+	tierGap := int(math.Round(2048 * PageTierGapRatio))
+	if got := rects[1].Rect.Min.Y - rects[0].Rect.Max.Y; abs(got-tierGap) > 1 {
+		t.Errorf("tier gap = %d, want %d", got, tierGap)
+	}
+	if tierGap <= gutter {
+		t.Errorf("tier gap %d is not wider than the gutter %d; tiers would not read as rows", tierGap, gutter)
+	}
 	if ratio := float64(b.Dx()) / float64(c.Dx()); math.Abs(ratio-1.5) > 0.01 {
 		t.Errorf("b:c width = %.3f, want 1.5 (6:4)", ratio)
 	}
@@ -193,4 +200,74 @@ func TestPageCompositionVocabulary(t *testing.T) {
 	if !IsDialogueKind("") || !IsDialogueKind(DialogueKindLyric) || IsDialogueKind("whisper") {
 		t.Error("IsDialogueKind does not match DialogueKinds")
 	}
+}
+
+// rectsBefore is Rects with the geometry of v1.14.0 and earlier (margin 4%, every gutter 2%
+// of the page width), for checking that works laid out then still compose.
+func rectsBefore(l PageLayout, size image.Point) []SlotRect {
+	margin := float64(size.X) * 0.04
+	gutter := float64(size.X) * 0.02
+	heights := make([]float64, len(l.Tiers))
+	for i, tier := range l.Tiers {
+		heights[i] = weightOrOne(tier.Height)
+	}
+	rows := splitSpan(margin, float64(size.Y)-2*margin, gutter, heights)
+	var rects []SlotRect
+	for i, tier := range l.Tiers {
+		widths := make([]float64, len(tier.Slots))
+		for j, slot := range tier.Slots {
+			widths[j] = weightOrOne(slot.Width)
+		}
+		cols := splitSpan(margin, float64(size.X)-2*margin, gutter, widths)
+		for j, slot := range tier.Slots {
+			rects = append(rects, SlotRect{PanelID: slot.PanelID, Rect: image.Rect(cols[j][0], rows[i][0], cols[j][1], rows[i][1])})
+		}
+	}
+	return rects
+}
+
+// A work laid out with the earlier geometry composes again with the current one: its panels
+// were drawn for the earlier slots, and every slot changed shape by only a few percent, so
+// re-lettering a stored page crops a thin strip more or less and never needs a redraw.
+func TestEarlierGeometryStillFitsItsPanels(t *testing.T) {
+	t.Parallel()
+	worst := 0.0
+	for _, page := range []image.Point{{1536, 2048}, {1152, 2048}, {2048, 2048}} {
+		for n := 1; n <= MaxLayoutPanels; n++ {
+			for _, weights := range [][]float64{evenWeights(n), featureWeights(n)} {
+				ids := make([]string, n)
+				for i := range ids {
+					ids[i] = string(rune('a' + i))
+				}
+				layout := PlanPageLayout(1, ids, weights)
+				before, after := rectsBefore(layout, page), layout.Rects(page, false)
+				for i := range after {
+					old := float64(before[i].Rect.Dx()) / float64(before[i].Rect.Dy())
+					cur := float64(after[i].Rect.Dx()) / float64(after[i].Rect.Dy())
+					worst = math.Max(worst, math.Abs(math.Log(cur/old)))
+				}
+			}
+		}
+	}
+	t.Logf("largest slot shape change: %.1f%%", (math.Exp(worst)-1)*100)
+	if limit := math.Log(1.08); worst > limit {
+		t.Errorf("a slot changed shape by %.1f%%, want at most 8%%", (math.Exp(worst)-1)*100)
+	}
+}
+
+func evenWeights(n int) []float64 {
+	w := make([]float64, n)
+	for i := range w {
+		w[i] = 1
+	}
+	return w
+}
+
+func featureWeights(n int) []float64 {
+	w := evenWeights(n)
+	w[0] = 2.5
+	if n > 2 {
+		w[n-1] = 0.6
+	}
+	return w
 }

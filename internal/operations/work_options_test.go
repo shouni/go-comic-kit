@@ -323,3 +323,39 @@ func TestGeneratePanelAttachesSupplementarySheetsAfterTheSubjects(t *testing.T) 
 		})
 	}
 }
+
+// A format drawn as one page paginates its chapter at its own page limit, not the
+// deployment's: eight panels stay on one page where the configured page holds six.
+func TestGenerateChapterScriptPaginatesAtTheCallsPageLimit(t *testing.T) {
+	t.Parallel()
+	panels := make([]string, 8)
+	for i := range panels {
+		panels[i] = `{"shot": "medium", "visual_anchor": "beat", "characters": [], "dialogues": []}`
+	}
+	ai := &fakeContentGenerator{text: `{"panels": [` + strings.Join(panels, ",") + `]}`}
+	for _, tc := range []struct {
+		name    string
+		perPage int
+		pages   int
+	}{
+		{"configured limit", 0, 2},
+		{"one page", 8, 1},
+		{"capped at the layout limit", 12, 1},
+	} {
+		r, _ := newChapterRunner(t, ai)
+		r.maxPanelsPerPage = 6
+		state := outlineState()
+		state.Chapters = state.Chapters[:1]
+		state, err := r.GenerateChapterScript(context.Background(), state, "ch01",
+			ports.ChapterScriptOptions{Model: "m", MaxPanels: 8, MaxPanelsPerPage: tc.perPage})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := len(state.PagesForChapter("ch01")); got != tc.pages {
+			t.Errorf("%s: %d pages, want %d", tc.name, got, tc.pages)
+		}
+		if state.PageLayoutFor(1) == nil {
+			t.Errorf("%s: page 1 has no planned layout", tc.name)
+		}
+	}
+}

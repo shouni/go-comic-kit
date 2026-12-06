@@ -59,6 +59,13 @@ type ChapterScriptOptions struct {
 	// A short format (a four-panel strip, a one-page introduction) is a property of the
 	// work, not of the deployment, so it rides on the call.
 	MaxPanels int
+	// MaxPanelsPerPage is the panel limit of one page when the chapter is paginated. 0 or
+	// less uses Config.MaxPanelsPerPage, and a value above comic.MaxLayoutPanels is capped to
+	// it, the most one planned layout holds. A format drawn as one page (a song told in four
+	// to eight panels) sets it to its MaxPanels, or a deployment whose pages hold six would
+	// break an eight-panel chapter onto two pages. Pagination covers the whole work, so like
+	// MaxPanels it is the work's format: pass the same value for every chapter of a work.
+	MaxPanelsPerPage int
 }
 
 // ChapterScriptGenerator is the contract that generates the panels (script) of the given
