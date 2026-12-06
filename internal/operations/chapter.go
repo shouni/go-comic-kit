@@ -140,7 +140,11 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	if !state.ReplaceChapterPanels(chapterID, panels) {
 		return nil, fmt.Errorf("%w: chapter %q", ports.ErrNotFound, chapterID)
 	}
-	state.Repaginate(r.maxPanelsPerPage)
+	perPage := r.maxPanelsPerPage
+	if opts.MaxPanelsPerPage > 0 {
+		perPage = min(opts.MaxPanelsPerPage, comic.MaxLayoutPanels)
+	}
+	state.Repaginate(perPage)
 	// The layout is decided now, before any panel is drawn, so each panel can be drawn at the
 	// shape of its slot (see PanelImageRunner). Repaginate dropped the layouts it invalidated;
 	// only those (this chapter's pages) are planned again.
