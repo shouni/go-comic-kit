@@ -12,14 +12,21 @@ import (
 )
 
 var (
-	ink      = image.NewUniform(color.Black)
-	paper    = image.NewUniform(color.White)
-	bandFill = image.NewUniform(color.NRGBA{R: 255, G: 255, B: 255, A: 215})
-	lyricInk = image.NewUniform(color.NRGBA{R: 40, G: 40, B: 52, A: 255})
+	ink   = image.NewUniform(color.Black)
+	paper = image.NewUniform(color.White)
+	// lyricFill is the sung-line caption's background: black at about 63% over the art, with
+	// white letters. Dark rather than light because the art under it ranges from night skies
+	// to white walls, and a light box over a bright scene read as a grey patch with dark
+	// letters competing with the drawing's own black line art; white letters on a dark veil
+	// are the subtitle convention and stand apart from line art. At this opacity even over
+	// pure white the veil comes out about RGB 95, which leaves white letters a contrast of
+	// about 6:1 (WCAG AA asks 4.5:1 for text), while the scene's colours still show through.
+	lyricFill = image.NewUniform(color.NRGBA{A: 160})
 )
 
 // drawBox draws one frame and its text.
-func drawBox(dst draw.Image, b box, size float64, face xfont.Face) {
+func drawBox(dst draw.Image, b box, size float64, f faceSet) {
+	face := f.text
 	stroke := math.Max(2, size*0.09)
 	switch b.shape {
 	case shapeBalloon, shapeShout:
@@ -37,8 +44,9 @@ func drawBox(dst draw.Image, b box, size float64, face xfont.Face) {
 		fillPath(dst, b.rect, paper, func(z *vector.Rasterizer, o image.Point) { rectPath(z, o, b.rect, stroke) })
 		drawText(dst, b, face, ink)
 	case shapeLyric:
-		draw.Draw(dst, b.rect, bandFill, image.Point{}, draw.Over)
-		drawText(dst, b, face, lyricInk)
+		radius := math.Min(f.lyricSize*0.5, float64(b.rect.Dy())/2)
+		fillPath(dst, b.rect, lyricFill, func(z *vector.Rasterizer, o image.Point) { roundedRectPath(z, o, b.rect, 0, radius) })
+		drawText(dst, b, f.lyric, paper)
 	default: // shapeSFX: outlined letters, no frame
 		halo := int(math.Max(1, stroke))
 		for dx := -halo; dx <= halo; dx += halo {
@@ -106,9 +114,14 @@ func fillPath(dst draw.Image, bounds image.Rectangle, src image.Image, path func
 
 // roundedPath adds a rounded rectangle (a pill when short), inset by inset pixels.
 func roundedPath(z *vector.Rasterizer, o image.Point, r image.Rectangle, inset float64) {
+	short := math.Min(float64(r.Dx()), float64(r.Dy())) - 2*inset
+	roundedRectPath(z, o, r, inset, short*0.45)
+}
+
+// roundedRectPath adds a rectangle with corners of radius rad, inset by inset pixels.
+func roundedRectPath(z *vector.Rasterizer, o image.Point, r image.Rectangle, inset, rad float64) {
 	x0, y0 := float64(r.Min.X-o.X)+inset, float64(r.Min.Y-o.Y)+inset
 	x1, y1 := float64(r.Max.X-o.X)-inset, float64(r.Max.Y-o.Y)-inset
-	rad := math.Min(x1-x0, y1-y0) * 0.45
 	// Cubic corners: 0.5523 places the control points on a quarter circle.
 	k := rad * 0.5523
 	z.MoveTo(f32(x0+rad), f32(y0))

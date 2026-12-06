@@ -171,7 +171,7 @@ The reading direction comes from `MangaState.Lang` (`comic.ReadsRightToLeft`: em
 | `thought` | A rounded balloon trailing two small bubbles |
 | `narration` | A rectangular box |
 | `sfx` | Outlined letters with no frame |
-| `lyric` | A translucent band with no tail across the bottom of the panel |
+| `lyric` | One compact caption for all the panel's sung lines: white letters on a translucent dark veil, as wide as its text, centered at the bottom of the panel, set smaller than dialogue |
 
 A speaker's side comes from her `PanelCharacter.Position` when it names one (`left` / `right` / `center`, or 左 / 右 / 中央), otherwise speakers alternate sides starting where reading starts, and one speaker keeps one side within a panel. Frames are placed in dialogue order from the corner where reading starts (top right for Japanese, top left otherwise), never overlap and never leave the panel. Lines wrap at Latin word boundaries and between Japanese characters, with the basic kinsoku rules (no line starts with a closing mark, 、。, ー, ・, a small kana or !?, none ends with an opening bracket). Text starts at a size proportional to the page width and shrinks step by step until everything fits; text that does not fit even at the smallest size is `ErrInvalidRequest` naming the panel, never letters over a border. Characters the font has no glyph for are dropped rather than drawn as boxes.
 
