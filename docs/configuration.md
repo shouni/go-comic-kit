@@ -45,6 +45,8 @@ The prompts of all five operations are injected through `workflow.Args`. **All f
 
 **The kit holding no prompts at all is deliberate.** Even structural instructions — the order matching the reference images, the panel count, the reading order — are refined differently per work. Keeping them in the kit would require a kit release for every one-character change to a prompt, so, like model names and art direction, the policy is unified on **the app owning them**. On the consuming side, set up a layer such as `internal/adapters/prompts` and gather prompt assembly there.
 
+A `PanelPrompt` may also implement `ports.PanelEditPrompter`: a panel edit is then built with `BuildPanelEditFor(*PanelEditPromptData)`, which carries the panel, the work's `Purpose`, the ratio and the style besides the instruction, so an edit of a keyframe still is not worded as a manga panel. Without it the kit calls `BuildPanelEdit(editPrompt)` as before (v2 folds the two, see [Deprecations](deprecations.md)).
+
 `GenerateOptions.PromptOverride` replaces **only the body** per call (the implementation's system instruction and negative prompt remain).
 
 ### ⚠️ Reference image numbers

@@ -145,6 +145,31 @@ type PanelPrompt interface {
 	BuildPanelEdit(editPrompt string) (systemPrompt, userPrompt, negativePrompt string, err error)
 }
 
+// PanelEditPromptData is the data passed to panel edit prompt assembly when the
+// PanelPrompt also implements PanelEditPrompter.
+type PanelEditPromptData struct {
+	// EditPrompt is the caller's edit instruction.
+	EditPrompt string
+	// Panel is the panel being edited (a copy; its Generation is the image being edited).
+	Panel comic.Panel
+	// Purpose is the work's purpose (MangaState.Purpose), so a still for a video
+	// (comic.PurposeKeyframes) is not described as a manga panel.
+	Purpose string
+	// AspectRatio is the ratio the edited image is generated at.
+	AspectRatio string
+	// StyleMode is the art style mode the caller specified.
+	StyleMode string
+}
+
+// PanelEditPrompter is an optional extension of PanelPrompt. When the PanelPrompt
+// implements it, a panel edit is built with BuildPanelEditFor, which also receives the
+// panel and the work's purpose; otherwise the kit calls BuildPanelEdit with the instruction
+// alone. It is separate so that adding it did not break existing PanelPrompt
+// implementations; v2 folds it into PanelPrompt (see docs/deprecations.md).
+type PanelEditPrompter interface {
+	BuildPanelEditFor(data *PanelEditPromptData) (systemPrompt, userPrompt, negativePrompt string, err error)
+}
+
 // PagePromptData is the data passed to page composition prompt assembly.
 type PagePromptData struct {
 	// Panels are the panels on this page (in display order).

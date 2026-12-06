@@ -198,6 +198,45 @@ func TestGeneratePanelEditMode(t *testing.T) {
 	}
 }
 
+// editAwarePanelPrompt also implements ports.PanelEditPrompter.
+type editAwarePanelPrompt struct {
+	fakePanelPrompt
+	edit *ports.PanelEditPromptData
+}
+
+func (f *editAwarePanelPrompt) BuildPanelEditFor(data *ports.PanelEditPromptData) (string, string, string, error) {
+	f.edit = data
+	return fakeSystemPrompt, "FAKE-PANEL-EDIT-FOR " + data.Purpose + " " + data.EditPrompt, fakeNegativePrompt, nil
+}
+
+// A prompt that implements PanelEditPrompter gets the panel, the purpose and the ratio
+// with the instruction; one that does not keeps getting the instruction alone.
+func TestGeneratePanelEditPassesThePurposeWhenTheyAreAccepted(t *testing.T) {
+	t.Parallel()
+	prompt := &editAwarePanelPrompt{}
+	r, gen, _ := newPanelRunner(t, prompt)
+	state := panelTestState()
+	state.Purpose = comic.PurposeKeyframes
+	state.Panels[0].Generation = &comic.GenerationRecord{ImageURL: "gs://bucket/out/images/panel_ch01-p01.png"}
+
+	_, err := r.GeneratePanel(context.Background(), state, "ch01-p01", ports.GenerateOptions{
+		EditPrompt: "brighter", OutputDir: "gs://bucket/out", Model: "panel-model", AspectRatio: "16:9", StyleMode: "anime"})
+	if err != nil {
+		t.Fatalf("GeneratePanel(edit) failed: %v", err)
+	}
+	got := prompt.edit
+	if got == nil || got.Purpose != comic.PurposeKeyframes || got.AspectRatio != "16:9" || got.StyleMode != "anime" ||
+		got.Panel.ID != "ch01-p01" || got.EditPrompt != "brighter" {
+		t.Errorf("edit data = %+v", got)
+	}
+	if !strings.Contains(gen.lastReq.Prompt, "FAKE-PANEL-EDIT-FOR keyframes brighter") {
+		t.Errorf("Prompt = %q, want the BuildPanelEditFor prompt", gen.lastReq.Prompt)
+	}
+	if prompt.editPrompt != "" {
+		t.Error("BuildPanelEdit was called as well")
+	}
+}
+
 func TestGeneratePanelEditModeRequiresExistingImage(t *testing.T) {
 	t.Parallel()
 	r, _, _ := newPanelRunner(t, &fakePanelPrompt{})

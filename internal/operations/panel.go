@@ -197,6 +197,21 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 	return state, errors.Join(errs...)
 }
 
+// buildEdit builds an edit prompt, with the panel and the work's purpose when the prompt
+// implementation accepts them (ports.PanelEditPrompter).
+func (pr *PanelImageRunner) buildEdit(state *comic.MangaState, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio string) (string, string, string, error) {
+	if editor, ok := pr.prompt.(ports.PanelEditPrompter); ok {
+		return editor.BuildPanelEditFor(&ports.PanelEditPromptData{
+			EditPrompt:  opts.EditPrompt,
+			Panel:       *panel,
+			Purpose:     state.Purpose,
+			AspectRatio: aspectRatio,
+			StyleMode:   opts.StyleMode,
+		})
+	}
+	return pr.prompt.BuildPanelEdit(opts.EditPrompt)
+}
+
 // buildRequest builds the prompt set and reference images for either edit mode or
 // normal generation. Assembling the prompt text is left to the ports.PanelPrompt
 // implementation; this only conveys "whose reference images were attached, in what order".
@@ -205,7 +220,7 @@ func (pr *PanelImageRunner) buildRequest(ctx context.Context, state *comic.Manga
 		if panel.Generation == nil || panel.Generation.ImageURL == "" {
 			return promptSet{}, nil, fmt.Errorf("%w: panel %q has no generated image to edit", ports.ErrInvalidRequest, panel.ID)
 		}
-		set, err := newPromptSet(pr.prompt.BuildPanelEdit(opts.EditPrompt))
+		set, err := newPromptSet(pr.buildEdit(state, panel, opts, aspectRatio))
 		if err != nil {
 			return promptSet{}, nil, err
 		}
