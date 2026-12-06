@@ -70,8 +70,8 @@ type pageResources struct {
 // result on the state as a PageArtifact (idempotent, upsert).
 // Seed / EditPrompt behave as described on ports.GenerateOptions.
 func (pg *PageImageRunner) ComposePage(ctx context.Context, state *comic.MangaState, page int, opts ports.GenerateOptions) (*comic.MangaState, error) {
-	if state == nil {
-		return nil, fmt.Errorf("%w: state is nil", ports.ErrInvalidRequest)
+	if err := requireComic(state); err != nil {
+		return nil, err
 	}
 
 	artifact, err := pg.renderPage(ctx, state, page, opts)
@@ -158,8 +158,8 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 // Even when some fail, the successes are recorded on the state and returned together
 // with an error joining the failures.
 func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.MangaState, opts ports.BatchOptions) (*comic.MangaState, error) {
-	if state == nil {
-		return nil, fmt.Errorf("%w: state is nil", ports.ErrInvalidRequest)
+	if err := requireComic(state); err != nil {
+		return nil, err
 	}
 
 	if err := validateBatchChapter(state, opts.ChapterID); err != nil {
@@ -187,14 +187,7 @@ func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.Man
 	slog.InfoContext(ctx, "Starting batch page composition",
 		"pages", len(targets), "chapter", opts.ChapterID, "concurrency", pg.maxConcurrency)
 
-	single := ports.GenerateOptions{
-		Seed:        opts.Seed,
-		Model:       opts.Model,
-		StyleMode:   opts.StyleMode,
-		AspectRatio: opts.AspectRatio,
-		ImageSize:   opts.ImageSize,
-		OutputDir:   opts.OutputDir,
-	}
+	single := itemOptions(opts)
 	artifacts, errs := runBatch(ctx, pg.maxConcurrency, targets,
 		func(ctx context.Context, page int) (*comic.PageArtifact, error) {
 			artifact, err := pg.renderPage(ctx, state, page, single)
@@ -361,4 +354,16 @@ func capPageCharacterRefs(ctx context.Context, refs []pageCharacterRef) []pageCh
 		_, ok := dropped[ref.id]
 		return ok
 	})
+}
+
+// requireComic refuses a state that has no pages to compose: a missing one, or a set of
+// keyframes, whose panels are standalone stills and are never paginated.
+func requireComic(state *comic.MangaState) error {
+	if state == nil {
+		return fmt.Errorf("%w: state is nil", ports.ErrInvalidRequest)
+	}
+	if state.IsKeyframes() {
+		return fmt.Errorf("%w: a keyframe state has no pages to compose", ports.ErrInvalidRequest)
+	}
+	return nil
 }

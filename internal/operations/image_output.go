@@ -105,6 +105,8 @@ func renderImage(ctx context.Context, generator ImageGenerator, writer remoteio.
 		Prompt:         req.Prompt,
 		NegativePrompt: req.NegativePrompt,
 		Model:          req.Model,
+		AspectRatio:    req.AspectRatio,
+		ImageSize:      req.ImageSize,
 		GeneratedAt:    time.Now().UTC(),
 	}, nil
 }

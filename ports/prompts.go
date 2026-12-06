@@ -103,6 +103,14 @@ type PanelPromptData struct {
 	// and "what to avoid in that style" (the negative prompt) are decided as a pair, and
 	// the implementation holds both.
 	StyleMode string
+	// AspectRatio is the ratio the panel is generated at (already resolved, never empty), so
+	// the implementation can word the frame's shape.
+	AspectRatio string
+	// Purpose is the state's purpose (comic.PurposeComic, comic.PurposeKeyframes, or empty
+	// for a comic). A keyframe is a standalone full-frame still, not a panel to be laid out
+	// on a page, so an implementation will usually word it differently (no panel border, no
+	// manga framing). The kit does not interpret it.
+	Purpose string
 }
 
 // PanelSheetRef is one supplementary design sheet attached to a panel generation.

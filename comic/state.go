@@ -62,6 +62,18 @@ const (
 	DialogueKindLyric = "lyric"
 )
 
+// Values accepted by MangaState.Purpose.
+const (
+	// PurposeComic is a comic: panels composed into lettered pages. The empty string means
+	// the same, since every state written before the field existed is a comic.
+	PurposeComic = "comic"
+	// PurposeKeyframes is a set of standalone stills, one per cut of a shot list the caller
+	// imported (ImportShotList), each meant to be used on its own (for example as the
+	// start frame of a video clip). Its panels are never paginated or composed into pages,
+	// and its script is the caller's, so chapter script generation refuses it.
+	PurposeKeyframes = "keyframes"
+)
+
 // MaxSupplementarySheetsPerPanel is the maximum number of supplementary design sheets
 // (go-character-kit's Character.Sheets: expressions, outfit) attached to one panel on top
 // of the characters' master references. They sharpen a detail the master does not show
@@ -92,7 +104,10 @@ type MangaState struct {
 	// AspectRatio is the ratio this work's panels and pages are generated at. The kit
 	// records it and the caller passes it back on every image call, so one work is never
 	// drawn at two ratios. Empty means the caller's default.
-	AspectRatio  string           `json:"aspect_ratio,omitempty"`
+	AspectRatio string `json:"aspect_ratio,omitempty"`
+	// Purpose says what the panels are for: PurposeComic (also the empty string) or
+	// PurposeKeyframes. It is decided when the state is made and never changes.
+	Purpose      string           `json:"purpose,omitempty"`
 	Chapters     []Chapter        `json:"chapters,omitempty"`
 	DesignSheets []DesignSheetRef `json:"design_sheets,omitempty"`
 	Panels       []Panel          `json:"panels"`
@@ -125,8 +140,13 @@ type DesignSheetRef struct {
 // The characters who appear (Characters) and the speech (Dialogues) are independent, so
 // a character who does not speak is still a first-class participant.
 type Panel struct {
-	ID           string            `json:"id"`
-	ChapterID    string            `json:"chapter_id,omitempty"`
+	ID        string `json:"id"`
+	ChapterID string `json:"chapter_id,omitempty"`
+	// SourceID is the caller's own ID of the cut this panel was imported from
+	// (ImportShotList). It is empty for a panel written by chapter script generation. The
+	// panel ID stays the regeneration target; SourceID is how the caller maps a panel back
+	// to its cut.
+	SourceID     string            `json:"source_id,omitempty"`
 	Page         int               `json:"page"`
 	Shot         string            `json:"shot,omitempty"`
 	Setting      string            `json:"setting,omitempty"`
@@ -159,12 +179,17 @@ type DialogueLine struct {
 // It is what makes "regenerate under the same conditions" and "regenerate with only the
 // seed changed" possible.
 type GenerationRecord struct {
-	ImageURL       string    `json:"image_url"`
-	UsedSeed       int64     `json:"used_seed"`
-	Prompt         string    `json:"prompt"`
-	NegativePrompt string    `json:"negative_prompt,omitempty"`
-	Model          string    `json:"model"`
-	GeneratedAt    time.Time `json:"generated_at"`
+	ImageURL       string `json:"image_url"`
+	UsedSeed       int64  `json:"used_seed"`
+	Prompt         string `json:"prompt"`
+	NegativePrompt string `json:"negative_prompt,omitempty"`
+	Model          string `json:"model"`
+	// AspectRatio and ImageSize are what the image was requested at (empty when the request
+	// left them to the model). They are recorded so a reader does not have to infer the
+	// ratio from the state, which a later job may have changed, or from the image bytes.
+	AspectRatio string    `json:"aspect_ratio,omitempty"`
+	ImageSize   string    `json:"image_size,omitempty"`
+	GeneratedAt time.Time `json:"generated_at"`
 }
 
 // PageArtifact records a page image composed from several panels.
@@ -172,6 +197,12 @@ type PageArtifact struct {
 	PageNumber int               `json:"page_number"`
 	PanelIDs   []string          `json:"panel_ids"`
 	Generation *GenerationRecord `json:"generation,omitempty"`
+}
+
+// IsKeyframes reports whether the state is a set of keyframes (PurposeKeyframes) rather
+// than a comic.
+func (s *MangaState) IsKeyframes() bool {
+	return s != nil && s.Purpose == PurposeKeyframes
 }
 
 // InCast reports whether the given character may be used in this work. With an empty

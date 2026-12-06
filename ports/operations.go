@@ -68,6 +68,55 @@ type ChapterScriptGenerator interface {
 	GenerateChapterScript(ctx context.Context, state *comic.MangaState, chapterID string, opts ChapterScriptOptions) (*comic.MangaState, error)
 }
 
+// Shot is one cut of a shot list (ShotListRequest), imported as one panel.
+type Shot struct {
+	// ID is the caller's own ID of the cut (required, unique within the list). It is
+	// recorded as Panel.SourceID; the panel itself gets a server-assigned ID as always.
+	ID string
+	// Shot is the framing ("close-up", "wide" …), as in Panel.Shot.
+	Shot string
+	// Setting is the place and time of day, as in Panel.Setting.
+	Setting string
+	// VisualAnchor describes what the still shows (required), as in Panel.VisualAnchor.
+	VisualAnchor string
+	// Characters are who appears in the cut. They go through the same cleanup as a chapter
+	// script's: an ID outside the roster or the cast is demoted to background, and primary
+	// plus secondary are capped at comic.MaxReferencedCharactersPerPanel. An empty
+	// Prominence means primary; any other value outside the comic.Prominence* constants is
+	// ErrInvalidRequest.
+	Characters []comic.PanelCharacter
+}
+
+// ShotListRequest is the input to ImportShotList: a shot list the caller wrote, turned
+// into a state of standalone stills (comic.PurposeKeyframes) without any text generation.
+type ShotListRequest struct {
+	// Title is recorded as MangaState.Title and as the title of the single chapter.
+	Title string
+	// Shots are the cuts, in order (at least one). The kit sets no upper limit: every cut
+	// is one image generation, so the caller bounds the list by what one of its jobs can
+	// afford.
+	Shots []Shot
+	// CharacterIDs is the cast (MangaState.Cast), treated as in OutlineRequest.CharacterIDs:
+	// empty means every defined character, an undefined ID is ErrInvalidRequest.
+	CharacterIDs []string
+	// AspectRatio, StyleMode and Lang are recorded on the state as OutlineRequest records
+	// them (an unsupported ratio is ErrInvalidRequest). Pass the recorded ratio and style on
+	// each image call.
+	AspectRatio string
+	StyleMode   string
+	Lang        string
+}
+
+// ShotListImporter is the contract that turns a caller's shot list into a new state of
+// keyframes: one chapter ("ch01") holding one panel per cut, in order. Nothing is
+// generated; the panels are then drawn with PanelImageGenerator like any other panel.
+//
+// A keyframe state is never paginated, so its panels have no page, and PageImageComposer
+// and ChapterScriptGenerator refuse it with ErrInvalidRequest.
+type ShotListImporter interface {
+	ImportShotList(ctx context.Context, req ShotListRequest) (*comic.MangaState, error)
+}
+
 // DesignOverride is a one-off override that swaps a character's reference image and
 // visual_cues for a single call. It does not change the character definition
 // (characters.json) itself. When ReferenceURL / VisualCues is empty, that field alone
@@ -235,13 +284,14 @@ type BatchOptions struct {
 
 // Operations holds every assembled operation (built and returned by workflow.New).
 //
-// It holds no resources to release. The reference image cache decides expiry on read
-// and has no background goroutine for cleanup, so creating and dropping it is enough,
-// and the consumer has no cleanup duty (the former Close).
+// It holds no resources to release: reference images are resolved per call (gs:// is
+// passed as a URI, http(s) is fetched), with no cache and no background goroutine, so
+// creating and dropping it is enough and the consumer has no cleanup duty.
 type Operations struct {
 	Outline       OutlineGenerator
 	ChapterScript ChapterScriptGenerator
 	DesignSheet   DesignSheetGenerator
 	Panel         PanelImageGenerator
 	Page          PageImageComposer
+	ShotList      ShotListImporter
 }

@@ -72,7 +72,7 @@ func (pr *PanelImageRunner) GeneratePanel(ctx context.Context, state *comic.Mang
 		return nil, fmt.Errorf("%w: panel %q", ports.ErrNotFound, panelID)
 	}
 
-	record, err := pr.renderPanel(ctx, panel, opts)
+	record, err := pr.renderPanel(ctx, panel, state.Purpose, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -82,9 +82,10 @@ func (pr *PanelImageRunner) GeneratePanel(ctx context.Context, state *comic.Mang
 }
 
 // renderPanel generates and saves one panel's image and returns its generation record.
+// purpose is the state's (MangaState.Purpose), handed to the prompt implementation.
 // It only reads panel and never writes to it, so it can be called in parallel for
 // different targets (the caller alone applies the record; see GenerateAllPanels).
-func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel, opts ports.GenerateOptions) (*comic.GenerationRecord, error) {
+func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel, purpose string, opts ports.GenerateOptions) (*comic.GenerationRecord, error) {
 	panelID := panel.ID
 
 	if err := requireModel(opts.Model, "panel image"); err != nil {
@@ -101,7 +102,7 @@ func (pr *PanelImageRunner) renderPanel(ctx context.Context, panel *comic.Panel,
 
 	seed := resolveSeedChain(opts.Seed, panel.Generation, pr.characters, panel.Characters)
 
-	set, images, err := pr.buildRequest(ctx, panel, opts, aspectRatio)
+	set, images, err := pr.buildRequest(ctx, panel, opts, aspectRatio, purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -164,18 +165,11 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 	slog.InfoContext(ctx, "Starting batch panel generation",
 		"panels", len(targets), "chapter", opts.ChapterID, "concurrency", pr.maxConcurrency)
 
-	single := ports.GenerateOptions{
-		Seed:        opts.Seed,
-		Model:       opts.Model,
-		StyleMode:   opts.StyleMode,
-		AspectRatio: opts.AspectRatio,
-		ImageSize:   opts.ImageSize,
-		OutputDir:   opts.OutputDir,
-	}
+	single := itemOptions(opts)
 	records, errs := runBatch(ctx, pr.maxConcurrency, targets,
 		func(ctx context.Context, index int) (*comic.GenerationRecord, error) {
 			panel := &state.Panels[index]
-			record, err := pr.renderPanel(ctx, panel, single)
+			record, err := pr.renderPanel(ctx, panel, state.Purpose, single)
 			if err != nil {
 				return nil, fmt.Errorf("panel %q: %w", panel.ID, err)
 			}
@@ -202,7 +196,7 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 // buildRequest builds the prompt set and reference images for either edit mode or
 // normal generation. Assembling the prompt text is left to the ports.PanelPrompt
 // implementation; this only conveys "whose reference images were attached, in what order".
-func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio string) (promptSet, []string, error) {
+func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel, opts ports.GenerateOptions, aspectRatio, purpose string) (promptSet, []string, error) {
 	if opts.EditPrompt != "" {
 		if panel.Generation == nil || panel.Generation.ImageURL == "" {
 			return promptSet{}, nil, fmt.Errorf("%w: panel %q has no generated image to edit", ports.ErrInvalidRequest, panel.ID)
@@ -245,11 +239,13 @@ func (pr *PanelImageRunner) buildRequest(ctx context.Context, panel *comic.Panel
 	}
 
 	set, err := newPromptSet(pr.prompt.BuildPanel(&ports.PanelPromptData{
-		Panel:      *panel,
-		Characters: pr.characters,
-		SubjectIDs: subjectIDs,
-		Sheets:     sheetRefs,
-		StyleMode:  opts.StyleMode,
+		Panel:       *panel,
+		Characters:  pr.characters,
+		SubjectIDs:  subjectIDs,
+		Sheets:      sheetRefs,
+		StyleMode:   opts.StyleMode,
+		AspectRatio: aspectRatio,
+		Purpose:     purpose,
 	}))
 	if err != nil {
 		return promptSet{}, nil, err

@@ -59,7 +59,7 @@ type Config struct {
 
 	// --- Timeout & Retries ---
 	// RequestTimeout is the time limit of one external AI call (applied to text
-	// generation, image generation and reference image uploads). It does not bound the
+	// generation, image generation and http(s) reference image fetches). It does not bound the
 	// whole sequence of steps, so make it long enough for the slowest single generation.
 	// 0 or less means DefaultRequestTimeout.
 	RequestTimeout time.Duration

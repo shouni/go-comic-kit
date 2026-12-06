@@ -45,6 +45,9 @@ It keeps every piece of state of one work in a single state document (`MangaStat
 * **🌍 Multi-Backend Asset Support**
   `workflow` assembles how reference images are sent. `gs://` is not transferred but passed as a URI (Vertex AI resolves it model-side, so nothing is fetched or uploaded); only non-`gs://` references (temporary override URLs and the like) are fetched and sent inline. Fetching has time and size limits, and the MIME type is detected from the content. Resolution sits inside the deduplication (singleflight), so concurrent identical calls do not download the same image once per caller. The operations layer deals only with "which image was attached at which position".
 
+* **🎬 Keyframes from a shot list**
+  `ImportShotList` turns a shot list you wrote (cut ID, shot, setting, what the still shows, who appears) into a state of standalone stills, one panel per cut, without any text generation. The panels are then drawn with the same panel operations, so character consistency, seeds and regeneration all carry over; the prompt implementation is told the state's purpose and ratio, so it can word a full-frame still instead of a comic panel. Such a state has no pages ([details](docs/schema.md#keyframes-purpose-keyframes)).
+
 * **🔂 Deduplicated AI calls**
   Concurrent identical text/image generation requests are collapsed into one API call by `singleflight` (against Cloud Tasks' at-least-once delivery and retries). Only in-flight calls within the process are covered; durable idempotency is the app's decision, made with `GenerationRecord`.
 
@@ -58,7 +61,7 @@ The boundary is the **abstraction through ports**, which makes each generation s
 go-comic-kit/
 ├── comic/                 # [Data model] MangaState and its methods. The starting point of everything.
 ├── ports/                 # [Contracts] Operation interfaces, input/output types, Config.
-├── workflow/              # [Assembly] Builds the five operations and implements Operations. Also singleflight deduplication.
+├── workflow/              # [Assembly] Builds the operations (Kit / New) and implements Operations. Also singleflight deduplication.
 ├── store/                 # [Persistence] Load/Save of MangaState (comic_state.json).
 ├── asset/                 # [Placement rules] The one place that decides artifact paths.
 └── internal/
@@ -119,6 +122,14 @@ _, _ = store.Save(ctx, writer, state, outDir)
 
 Regeneration examples: `ops.Panel.GeneratePanel(ctx, state, "ch01-p03", ports.GenerateOptions{Seed: &newSeed})` (re-roll the seed), `ports.GenerateOptions{EditPrompt: "make the expression a smile"}` (partial edit of the existing image).
 
+**A roster that changes while the service runs.** The character roster is bound into the operations, so following a reloaded `characters.json` means building them again. Build a `workflow.Kit` once and call `kit.Operations(characters)` per roster: every set built from one Kit shares the AI call guard (spacing, time limit) and the deduplication, whereas each `workflow.New` call starts its own. `workflow.New` is exactly `NewKit` followed by `Operations`.
+
+```go
+kit, err := workflow.NewKit(args) // args.Characters is not read here
+// ... on start and after every reload:
+ops, err := kit.Operations(currentRoster)
+```
+
 ---
 
 ## 📚 Documentation
@@ -127,7 +138,7 @@ Regeneration examples: `ops.Panel.GeneratePanel(ctx, state, "ch01-p03", ports.Ge
 | --- | --- |
 | [Schema (comic.MangaState)](docs/schema.md) | The data model, state helpers, pagination and character normalization rules |
 | [Configuration and DI (Config / DI)](docs/configuration.md) | `ports.Config`, prompt DI, the dependencies in `workflow.Args` |
-| [Operation set (Operations)](docs/operations.md) | The five operations and batch generation, per-call overrides, error classification |
+| [Operation set (Operations)](docs/operations.md) | The operations (including shot list import) and batch generation, per-call overrides, error classification |
 | [Artifact placement (asset)](docs/assets.md) | Save path conventions and file name generation |
 
 ---

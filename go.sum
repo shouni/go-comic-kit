@@ -108,8 +108,8 @@ github.com/ryszard/goskiplist v0.0.0-20150312221310-2dfbae5fcf46 h1:GHRpF1pTW19a
 github.com/ryszard/goskiplist v0.0.0-20150312221310-2dfbae5fcf46/go.mod h1:uAQ5PCi+MFsC7HjREoAz1BU+Mq60+05gifQSsHSDG/8=
 github.com/shouni/genai-kit v1.10.0 h1:ib9jI5jmyh48t8txG+GhoUUh8Klgm5SOnxuX0UUQMOw=
 github.com/shouni/genai-kit v1.10.0/go.mod h1:BM5GntUsFGJQyfNbQyxprs/oljdDJ8C+9p+tkIDBUsQ=
-github.com/shouni/go-character-kit v1.4.0 h1:xEF7cGKCS39t3tPG7nGlf/8dxi5FcYBA3E8u2HHHdU0=
-github.com/shouni/go-character-kit v1.4.0/go.mod h1:y0xe3U+Jk1zF4t1+KbxQ/ADgbMbzcDyhfj47NRSOpYE=
+github.com/shouni/go-character-kit v1.6.1 h1:HYsLXeMluAazZGuK4HhPkUoX8wNZGbORKEzpBdu4z+Y=
+github.com/shouni/go-character-kit v1.6.1/go.mod h1:y0xe3U+Jk1zF4t1+KbxQ/ADgbMbzcDyhfj47NRSOpYE=
 github.com/shouni/go-remote-io v1.13.22 h1:lWKK2lwnwrXkDHr97B3W7Aq45gXDS50ou1Z3q4/GbRc=
 github.com/shouni/go-remote-io v1.13.22/go.mod h1:GuZ0xmHV9EpCmo6VZ+R4umir97gG3ypDUOy8klT/uQc=
 github.com/spiffe/go-spiffe/v2 v2.9.0 h1:g5qTg3qIP1HXV+GzuyEfSJFVxUCpEP5Ui1OINVJHPB4=

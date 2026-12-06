@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -66,6 +65,10 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	if state == nil {
 		return nil, fmt.Errorf("%w: state is nil (run GenerateOutline first)", ports.ErrInvalidRequest)
 	}
+	if state.IsKeyframes() {
+		// Its panels are the caller's imported cuts; a generated script would replace them.
+		return nil, fmt.Errorf("%w: a keyframe state has no chapter script to generate", ports.ErrInvalidRequest)
+	}
 	chapter := state.ChapterByID(chapterID)
 	if chapter == nil {
 		return nil, fmt.Errorf("%w: chapter %q", ports.ErrNotFound, chapterID)
@@ -121,7 +124,7 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 			Shot:         p.Shot,
 			Setting:      p.Setting,
 			VisualAnchor: p.VisualAnchor,
-			Characters:   r.normalizeCharacters(ctx, state, chapterID, p.Characters),
+			Characters:   normalizePanelCharacters(ctx, r.characters, state, chapterID, p.Characters),
 			Dialogues:    r.normalizeDialogues(ctx, state, chapterID, p.Dialogues),
 		})
 	}
@@ -135,66 +138,6 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	slog.InfoContext(ctx, "ChapterScriptRunner: generated chapter script",
 		"chapter", chapterID, "panels", len(panels))
 	return state, nil
-}
-
-// normalizeCharacters validates and normalizes the characters in the AI output.
-// An ID missing from characters.json, or outside the work's cast, is demoted to
-// background (a mob without a reference), to prevent reference resolution from silently falling back to the default
-// character and drawing the wrong person. primary/secondary characters, which get
-// reference images attached, are likewise demoted to background beyond
-// MaxReferencedCharactersPerPanel.
-func (r *ChapterScriptRunner) normalizeCharacters(ctx context.Context, state *comic.MangaState, chapterID string, chars []comic.PanelCharacter) []comic.PanelCharacter {
-	result := make([]comic.PanelCharacter, 0, len(chars))
-	for _, pc := range chars {
-		if strings.TrimSpace(pc.CharacterID) == "" {
-			continue
-		}
-		if pc.Prominence != comic.ProminenceBackground && !r.knownCharacter(state, pc.CharacterID) {
-			slog.WarnContext(ctx, "demoting unknown character ID to background",
-				"chapter", chapterID, "character_id", pc.CharacterID)
-			pc.Prominence = comic.ProminenceBackground
-		}
-		result = append(result, pc)
-	}
-	return capReferencedCharacters(ctx, chapterID, result)
-}
-
-// capReferencedCharacters narrows the characters that get reference images attached
-// down to MaxReferencedCharactersPerPanel and demotes the overflow to background.
-// primary is kept over secondary, and within the same prominence the order of
-// appearance decides (deterministic). The slice's own order is unchanged, so the
-// in-panel order the AI intended is preserved.
-func capReferencedCharacters(ctx context.Context, chapterID string, chars []comic.PanelCharacter) []comic.PanelCharacter {
-	referenced := make([]int, 0, len(chars))
-	for i := range chars {
-		if chars[i].Prominence != comic.ProminenceBackground {
-			referenced = append(referenced, i)
-		}
-	}
-	if len(referenced) <= comic.MaxReferencedCharactersPerPanel {
-		return chars
-	}
-
-	slices.SortStableFunc(referenced, func(a, b int) int {
-		return prominenceRank(chars[a].Prominence) - prominenceRank(chars[b].Prominence)
-	})
-	for _, i := range referenced[comic.MaxReferencedCharactersPerPanel:] {
-		slog.WarnContext(ctx, "demoting referenced character over the limit to background",
-			"chapter", chapterID,
-			"character_id", chars[i].CharacterID,
-			"max", comic.MaxReferencedCharactersPerPanel)
-		chars[i].Prominence = comic.ProminenceBackground
-	}
-	return chars
-}
-
-// prominenceRank returns the demotion priority (lower is kept).
-// Anything other than primary (secondary, unspecified) is put after it together.
-func prominenceRank(prominence string) int {
-	if prominence == comic.ProminencePrimary {
-		return 0
-	}
-	return 1
 }
 
 // normalizeDialogues validates and normalizes the dialogue in the AI output.
@@ -213,7 +156,7 @@ func (r *ChapterScriptRunner) normalizeDialogues(ctx context.Context, state *com
 			continue
 		}
 		line.SpeakerID = strings.TrimSpace(line.SpeakerID)
-		if line.SpeakerID != "" && !r.knownCharacter(state, line.SpeakerID) {
+		if line.SpeakerID != "" && !knownCharacter(r.characters, state, line.SpeakerID) {
 			slog.WarnContext(ctx, "dropping unknown speaker ID",
 				"chapter", chapterID, "speaker_id", line.SpeakerID, "kind", line.Kind)
 			line.SpeakerID = ""
@@ -224,18 +167,6 @@ func (r *ChapterScriptRunner) normalizeDialogues(ctx context.Context, state *com
 		result = append(result, line)
 	}
 	return result
-}
-
-// knownCharacter reports whether the ID names a character this work may use: defined,
-// and in the work's cast when it has one.
-func (r *ChapterScriptRunner) knownCharacter(state *comic.MangaState, id string) bool {
-	if !state.InCast(id) {
-		return false
-	}
-	if r.characters == nil {
-		return true // skip validation when no character definitions are configured
-	}
-	return r.characters.GetCharacter(id) != nil
 }
 
 // outlineDigest builds the list of the whole outline (for context), marking the target chapter.
