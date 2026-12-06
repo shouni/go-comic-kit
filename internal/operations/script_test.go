@@ -202,7 +202,7 @@ func TestGeneratePanelDrawsAtTheShapeOfItsSlot(t *testing.T) {
 		panel, want string
 	}{
 		{"ch01-p01", "5:4"}, // a full-width tier, 3/5 of a 3:4 page
-		{"ch01-p02", "1:1"}, // 60% of the lower tier
+		{"ch01-p02", "5:4"}, // 60% of the lower tier (about 1.12:1, just past the midpoint to 5:4)
 		{"ch01-p04", "3:4"}, // a page of one panel is the page's own shape
 	} {
 		state, err = r.GeneratePanel(context.Background(), state, tc.panel, ports.GenerateOptions{Model: "m", AspectRatio: "3:4", OutputDir: "gs://b/out"})

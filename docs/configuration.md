@@ -30,6 +30,7 @@ Per-call values are validated by each operation before it runs, returning `ErrIn
 | `Lang` | `OutlineRequest` | Recorded as `MangaState.Lang` and handed to the outline, chapter and page prompt implementations. The kit does not interpret it |
 | `AspectRatio` | `OutlineRequest` | Recorded as `MangaState.AspectRatio` (validated like the image calls). The kit does not apply it: read it back and pass it on each image call |
 | `MaxPanels` | `ChapterScriptOptions` | 0 or less means `Config.MaxPanelsPerChapter`. A short format is a property of the work, so it rides on the call |
+| `MaxPanelsPerPage` | `ChapterScriptOptions` | 0 or less means `Config.MaxPanelsPerPage`; capped at `comic.MaxLayoutPanels` (8). A format drawn as one page sets it to its `MaxPanels`. Pagination covers the whole work, so pass the same value for every chapter |
 
 ## Prompt injection
 

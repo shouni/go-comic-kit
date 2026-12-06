@@ -171,8 +171,8 @@ func TestLayoutNeverLeavesItsBox(t *testing.T) {
 	}
 }
 
-// The first frame sits at the corner reading starts from, and a sung line is a band at the
-// bottom of the panel.
+// The first frame sits at the corner reading starts from, and a sung line is a caption at
+// the bottom of the panel.
 func TestLayoutStartsWhereReadingStarts(t *testing.T) {
 	t.Parallel()
 	l := monoLetterer()
@@ -191,7 +191,7 @@ func TestLayoutStartsWhereReadingStarts(t *testing.T) {
 		t.Errorf("right to left: first %v, second %v; want the first at the right and the second to its left", first.rect, second.rect)
 	}
 	if band.shape != shapeLyric || band.rect.Max.Y < rect.Max.Y-60 || band.tail != nil {
-		t.Errorf("lyric = %+v, want a tail-less band at the bottom", band)
+		t.Errorf("lyric = %+v, want a tail-less caption at the bottom", band)
 	}
 
 	ltr, err := l.layout(ports.PanelLettering{Rect: rect, PageWidth: 1536, Lines: lines}, lines)
@@ -204,6 +204,94 @@ func TestLayoutStartsWhereReadingStarts(t *testing.T) {
 	// The tail leans toward the speaker's side.
 	if tail := first.tail; tail == nil || tail[2].X >= (tail[0].X+tail[1].X)/2 {
 		t.Errorf("left speaker's tail = %v, want it to lean left", first.tail)
+	}
+}
+
+// Sung lines are one compact caption: as wide as its text rather than the panel, centered,
+// sitting on the bottom of the panel, set smaller than dialogue, and wrapped into a block on a
+// wide panel instead of running across it.
+func TestLyricsAreACompactCaptionAtTheBottomCenter(t *testing.T) {
+	t.Parallel()
+	l := monoLetterer()
+	rect := image.Rect(100, 50, 1500, 650)
+	lines := []ports.LetteringLine{
+		{Kind: comic.DialogueKindSpeech, Text: "おはよう", HasSpeaker: true},
+		{Kind: comic.DialogueKindLyric, Text: "赤い光が点滅する"},
+		{Kind: comic.DialogueKindLyric, Text: strings.Repeat("ずっと続く道の先へ", 4)},
+	}
+	result, err := l.layout(ports.PanelLettering{Rect: rect, PageWidth: 1536, RightToLeft: true, Lines: lines}, lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var captions []box
+	for _, b := range result.boxes {
+		if b.shape == shapeLyric {
+			captions = append(captions, b)
+		}
+	}
+	if len(captions) != 1 {
+		t.Fatalf("got %d lyric captions, want one holding every sung line", len(captions))
+	}
+	c := captions[0]
+	if c.rect.Dx() > rect.Dx()/2 {
+		t.Errorf("caption is %d wide in a %d-wide panel; want it fitted to its text", c.rect.Dx(), rect.Dx())
+	}
+	if center, panelCenter := (c.rect.Min.X+c.rect.Max.X)/2, (rect.Min.X+rect.Max.X)/2; center < panelCenter-1 || center > panelCenter+1 {
+		t.Errorf("caption center x = %d, want the panel's %d", center, panelCenter)
+	}
+	if gap := rect.Max.Y - c.rect.Max.Y; gap < 0 || gap > 40 {
+		t.Errorf("caption ends %d above the panel bottom, want it at the bottom", gap)
+	}
+	if len(c.lines) < 3 {
+		t.Errorf("caption has %d lines, want the long line wrapped into a block", len(c.lines))
+	}
+	if lyric, text := c.lines[0].rect.Dy(), result.boxes[0].lines[0].rect.Dy(); lyric >= text {
+		t.Errorf("lyric line height %d, dialogue %d; want sung lines set smaller", lyric, text)
+	}
+	if c.tail != nil {
+		t.Error("caption has a tail")
+	}
+}
+
+// The caption is a translucent veil: the art under it is darkened, not covered, and its
+// letters are white.
+func TestLyricCaptionLetsTheArtShowThrough(t *testing.T) {
+	t.Parallel()
+	l, err := New(goregular.TTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := image.NewRGBA(image.Rect(0, 0, 800, 600))
+	for i := range page.Pix {
+		page.Pix[i] = 0xff
+	}
+	rect := image.Rect(0, 0, 800, 600)
+	if err := l.LetterPanel(page, ports.PanelLettering{Rect: rect, PageWidth: 800, Lines: []ports.LetteringLine{
+		{Kind: comic.DialogueKindLyric, Text: "la la la"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := l.layout(ports.PanelLettering{Rect: rect, PageWidth: 800, Lines: []ports.LetteringLine{{Kind: comic.DialogueKindLyric, Text: "la la la"}}},
+		[]ports.LetteringLine{{Kind: comic.DialogueKindLyric, Text: "la la la"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := result.boxes[0]
+	// Just inside the caption's left padding: veil, no letters.
+	veil := page.RGBAAt(c.rect.Min.X+c.rect.Dx()/2, c.rect.Min.Y+2)
+	if veil.R < 60 || veil.R > 140 {
+		t.Errorf("caption background over white = %v, want a translucent dark veil", veil)
+	}
+	white := 0
+	for y := c.text.Min.Y; y < c.text.Max.Y; y++ {
+		for x := c.text.Min.X; x < c.text.Max.X; x++ {
+			if page.RGBAAt(x, y).R > 230 {
+				white++
+			}
+		}
+	}
+	if white == 0 {
+		t.Error("no white letters inside the caption")
 	}
 }
 

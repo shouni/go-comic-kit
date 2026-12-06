@@ -1,11 +1,12 @@
 // Package lettering is the kit's default ports.Letterer: it sets a panel's lines in
-// balloons, caption boxes and sung-line bands with a font the app supplies, horizontally,
-// inside the panel's rectangle on a page drawn in code.
+// balloons, caption boxes and sung-line captions with a font the app supplies,
+// horizontally, inside the panel's rectangle on a page drawn in code.
 //
 // Placement follows the page's reading direction: the first balloon sits at the corner
 // reading starts from (top-right on a page read right to left, top-left otherwise) and the
-// rest follow in reading order, row by row. Sung lines (comic.DialogueKindLyric) are bands
-// across the bottom of the panel, never across a tier border. Text is wrapped to the box
+// rest follow in reading order, row by row. Sung lines (comic.DialogueKindLyric) are one
+// compact translucent caption centered at the bottom of the panel, as wide as its text, never
+// across the panel's frame. Text is wrapped to the box
 // (Japanese may break between any two characters except before the closing marks of
 // kinsoku), and the whole panel is set again smaller until everything fits; text that does
 // not fit even at the smallest size is an error rather than text over the art.
@@ -46,6 +47,14 @@ const (
 	balloonColumns = 9
 	// captionColumns is the same for a caption box, which sits at the edge and may run wider.
 	captionColumns = 14
+	// lyricSizeRatio is the size sung lines start at, below baseSizeRatio: a sung line is a
+	// subtitle over the art, not a character's speech, and at the balloon size a lyric caption
+	// covered the figures standing at the bottom of the panel. The caption shrinks with the
+	// rest of the panel (in proportion to baseSizeRatio) when the panel is crowded.
+	lyricSizeRatio = 0.02
+	// lyricColumns is how many full-width characters one line of the lyric caption holds at
+	// most, so a long line wraps into a compact block instead of a strip across a wide panel.
+	lyricColumns = 20
 )
 
 // Letterer is the default ports.Letterer. It is safe for concurrent use: the parsed font is
@@ -88,7 +97,7 @@ const (
 	shapeShout                // a balloon with a heavy outline
 	shapeCaption              // narration: a rectangular box
 	shapeSFX                  // a sound effect: outlined letters, no frame
-	shapeLyric                // a sung line: a band across the bottom, no frame or tail
+	shapeLyric                // sung lines: a translucent caption at the bottom center, no tail
 )
 
 func shapeOf(line ports.LetteringLine) shape {
@@ -147,15 +156,47 @@ func (l *Letterer) LetterPanel(dst draw.Image, req ports.PanelLettering) error {
 	if err != nil {
 		return err
 	}
-	face, err := l.face(result.size)
+	f, err := l.faces(result.size)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = face.Close() }()
+	defer f.close()
 	for _, b := range result.boxes {
-		drawBox(dst, b, result.size, face)
+		drawBox(dst, b, result.size, f)
 	}
 	return nil
+}
+
+// faceSet is the two faces one panel is set in: dialogue at the panel's size and sung
+// lines at the smaller lyric size.
+type faceSet struct {
+	text, lyric xfont.Face
+	lyricSize   float64
+}
+
+func (f faceSet) close() {
+	_ = f.text.Close()
+	_ = f.lyric.Close()
+}
+
+// lyricSizeFor returns the size sung lines are set at when dialogue is set at size.
+func lyricSizeFor(size float64) float64 {
+	return math.Max(size*lyricSizeRatio/baseSizeRatio, 8)
+}
+
+// faces makes both faces for a panel set at size.
+func (l *Letterer) faces(size float64) (faceSet, error) {
+	text, err := l.face(size)
+	if err != nil {
+		return faceSet{}, err
+	}
+	lyricSize := lyricSizeFor(size)
+	lyric, err := l.face(lyricSize)
+	if err != nil {
+		_ = text.Close()
+		return faceSet{}, err
+	}
+	return faceSet{text: text, lyric: lyric, lyricSize: lyricSize}, nil
 }
 
 // sanitize drops blank lines and characters the font has no glyph for (a missing glyph
@@ -204,12 +245,12 @@ func (l *Letterer) layout(req ports.PanelLettering, lines []ports.LetteringLine)
 		if size < minSize {
 			size = minSize
 		}
-		face, err := l.face(size)
+		f, err := l.faces(size)
 		if err != nil {
 			return layoutResult{}, err
 		}
-		boxes, ok := place(req, lines, size, face)
-		_ = face.Close()
+		boxes, ok := place(req, lines, size, f)
+		f.close()
 		if ok {
 			return layoutResult{size: size, boxes: boxes}, nil
 		}
@@ -243,48 +284,44 @@ func framePadding(s shape, size float64) (int, int) {
 	switch s {
 	case shapeBalloon, shapeThought, shapeShout:
 		return int(math.Ceil(size * 0.85)), int(math.Ceil(size * 0.6))
-	case shapeCaption, shapeLyric:
+	case shapeCaption:
 		return int(math.Ceil(size * 0.45)), int(math.Ceil(size * 0.3))
+	case shapeLyric:
+		return int(math.Ceil(size * 0.7)), int(math.Ceil(size * 0.35))
 	default:
 		return int(math.Ceil(size * 0.2)), int(math.Ceil(size * 0.15))
 	}
 }
 
 // place lays out every line at one size, or reports that they do not fit.
-func place(req ports.PanelLettering, lines []ports.LetteringLine, size float64, face xfont.Face) ([]box, bool) {
+func place(req ports.PanelLettering, lines []ports.LetteringLine, size float64, f faceSet) ([]box, bool) {
+	face := f.text
 	m := metricsFor(size, face)
 	inner := req.Rect.Inset(m.pad)
 	if inner.Empty() {
 		return nil, false
 	}
 
-	var framed, bands []ports.LetteringLine
+	var framed, sung []ports.LetteringLine
 	for _, line := range lines {
 		if shapeOf(line) == shapeLyric {
-			bands = append(bands, line)
+			sung = append(sung, line)
 		} else {
 			framed = append(framed, line)
 		}
 	}
 
-	// Sung lines: bands stacked at the bottom of the panel, as wide as it is.
+	// Sung lines: one caption at the bottom center, fitted to its text. The art runs under
+	// it on both sides, so the figures a sung panel is usually about stay in view.
 	bottom := inner.Max.Y
-	var bandBoxes []box
-	for i := len(bands) - 1; i >= 0; i-- {
-		padX, padY := framePadding(shapeLyric, size)
-		width := inner.Dx() - 2*padX
-		wrapped, ok := wrap(face, bands[i].Text, width)
+	var lyricBoxes []box
+	if len(sung) > 0 {
+		caption, ok := placeLyricCaption(sung, f, inner)
 		if !ok {
 			return nil, false
 		}
-		height := len(wrapped)*m.lineHeight + 2*padY
-		rect := image.Rect(inner.Min.X, bottom-height, inner.Max.X, bottom)
-		if rect.Min.Y < inner.Min.Y {
-			return nil, false
-		}
-		text := image.Rect(rect.Min.X+padX, rect.Min.Y+padY, rect.Max.X-padX, rect.Max.Y-padY)
-		bandBoxes = append([]box{{shape: shapeLyric, rect: rect, text: text, lines: setLines(face, wrapped, text, m, true)}}, bandBoxes...)
-		bottom = rect.Min.Y - m.gap
+		lyricBoxes = append(lyricBoxes, caption)
+		bottom = caption.rect.Min.Y - m.gap
 	}
 
 	area := image.Rect(inner.Min.X, inner.Min.Y, inner.Max.X, bottom)
@@ -292,7 +329,39 @@ func place(req ports.PanelLettering, lines []ports.LetteringLine, size float64, 
 	if !ok {
 		return nil, false
 	}
-	return append(rowBoxes, bandBoxes...), true
+	return append(rowBoxes, lyricBoxes...), true
+}
+
+// placeLyricCaption sets every sung line of a panel in one caption, each line wrapped on its
+// own, centered and sitting on the bottom of inner.
+func placeLyricCaption(lines []ports.LetteringLine, f faceSet, inner image.Rectangle) (box, bool) {
+	m := metricsFor(f.lyricSize, f.lyric)
+	padX, padY := framePadding(shapeLyric, f.lyricSize)
+	maxText := min(int(f.lyricSize*lyricColumns), inner.Dx()-2*padX)
+	if maxText <= 0 {
+		return box{}, false
+	}
+	var wrapped []string
+	for _, line := range lines {
+		part, ok := wrapBalanced(f.lyric, line.Text, maxText)
+		if !ok {
+			return box{}, false
+		}
+		wrapped = append(wrapped, part...)
+	}
+	textW := 0
+	for _, w := range wrapped {
+		textW = max(textW, measure(f.lyric, w))
+	}
+	w := textW + 2*padX
+	h := len(wrapped)*m.lineHeight + 2*padY
+	x0 := inner.Min.X + (inner.Dx()-w)/2
+	rect := image.Rect(x0, inner.Max.Y-h, x0+w, inner.Max.Y)
+	if rect.Min.Y < inner.Min.Y || !rect.In(inner) {
+		return box{}, false
+	}
+	text := image.Rect(rect.Min.X+padX, rect.Min.Y+padY, rect.Max.X-padX, rect.Max.Y-padY)
+	return box{shape: shapeLyric, rect: rect, text: text, lines: setLines(f.lyric, wrapped, text, m, true)}, true
 }
 
 // placeRows places the balloons and boxes in reading order: from the corner reading starts
