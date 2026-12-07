@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-func TestStatePath(t *testing.T) {
+func TestStateLocation(t *testing.T) {
 	tests := []struct {
 		name    string
 		baseDir string
@@ -19,37 +19,28 @@ func TestStatePath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := StatePath(tt.baseDir)
-			if err != nil {
-				t.Fatalf("StatePath() unexpected error: %v", err)
-			}
+			got := StateLocation(tt.baseDir)
 			if got != tt.want {
-				t.Errorf("StatePath(%q) = %q, want %q", tt.baseDir, got, tt.want)
+				t.Errorf("StateLocation(%q) = %q, want %q", tt.baseDir, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestPanelImagePath(t *testing.T) {
-	got, err := PanelImagePath("gs://bucket/job", "ch01-p03", ".png")
-	if err != nil {
-		t.Fatalf("PanelImagePath() unexpected error: %v", err)
-	}
+func TestPanelImageLocation(t *testing.T) {
+	got := PanelImageLocation("gs://bucket/job", "ch01-p03", ".png")
 	want := "gs://bucket/job/images/panel_ch01-p03.png"
 	if got != want {
-		t.Errorf("PanelImagePath() = %q, want %q", got, want)
+		t.Errorf("PanelImageLocation() = %q, want %q", got, want)
 	}
 }
 
-func TestPanelImagePathSanitizesID(t *testing.T) {
+func TestPanelImageLocationSanitizesID(t *testing.T) {
 	// A path separator in the panel ID must not escape the images directory
-	got, err := PanelImagePath("out", "ch01/p03", ".png")
-	if err != nil {
-		t.Fatalf("PanelImagePath() unexpected error: %v", err)
-	}
+	got := PanelImageLocation("out", "ch01/p03", ".png")
 	want := "out/images/panel_ch01_p03.png"
 	if got != want {
-		t.Errorf("PanelImagePath() = %q, want %q", got, want)
+		t.Errorf("PanelImageLocation() = %q, want %q", got, want)
 	}
 }
 
@@ -64,36 +55,27 @@ func TestPageImagePath(t *testing.T) {
 	}
 }
 
-func TestDesignSheetPath(t *testing.T) {
-	got, err := DesignSheetPath("gs://bucket", []string{"zundamon", "metan"}, "job-001", ".png")
-	if err != nil {
-		t.Fatalf("DesignSheetPath() unexpected error: %v", err)
-	}
+func TestDesignSheetLocation(t *testing.T) {
+	got := DesignSheetLocation("gs://bucket", []string{"zundamon", "metan"}, "job-001", ".png")
 	want := "gs://bucket/character/zundamon_metan/job-001.png"
 	if got != want {
-		t.Errorf("DesignSheetPath() = %q, want %q", got, want)
+		t.Errorf("DesignSheetLocation() = %q, want %q", got, want)
 	}
 }
 
-func TestCharacterDesignPrefix(t *testing.T) {
+func TestCharacterDesignLocation(t *testing.T) {
 	// It must end with a slash, since it is used for prefix listing and deletion
-	got, err := CharacterDesignPrefix("gs://bucket", "zundamon")
-	if err != nil {
-		t.Fatalf("CharacterDesignPrefix() unexpected error: %v", err)
-	}
+	got := CharacterDesignLocation("gs://bucket", "zundamon")
 	want := "gs://bucket/character/zundamon/"
 	if got != want {
-		t.Errorf("CharacterDesignPrefix() = %q, want %q", got, want)
+		t.Errorf("CharacterDesignLocation() = %q, want %q", got, want)
 	}
 
-	// The same character's DesignSheetPath must fall under this prefix
+	// The same character's DesignSheetLocation must fall under this prefix
 	// (the invariant that keeps listing and deletion from missing a design sheet)
-	sheet, err := DesignSheetPath("gs://bucket", []string{"zundamon"}, "job-001", ".png")
-	if err != nil {
-		t.Fatalf("DesignSheetPath() unexpected error: %v", err)
-	}
+	sheet := DesignSheetLocation("gs://bucket", []string{"zundamon"}, "job-001", ".png")
 	if !strings.HasPrefix(sheet, got) {
-		t.Errorf("DesignSheetPath() = %q is not under CharacterDesignPrefix() = %q", sheet, got)
+		t.Errorf("DesignSheetLocation() = %q is not under CharacterDesignLocation() = %q", sheet, got)
 	}
 }
 
@@ -146,13 +128,13 @@ func TestPageImagePathUsesExtension(t *testing.T) {
 	}
 }
 
-// Pins the round trip between DesignSheetPath and DesignSheetJobID.
+// Pins the round trip between DesignSheetLocation and DesignSheetJobID.
 //
 // When only one direction existed, the lister reverse-engineered the "file name is
 // {jobID}{extension}" convention on its own. Changing the naming here would make the
 // caller's listing turn empty without any error. Pinning the round trip makes this fail
 // when it changes.
-func TestDesignSheetPathRoundTrip(t *testing.T) {
+func TestDesignSheetLocationRoundTrip(t *testing.T) {
 	const baseDir = "gs://bucket"
 
 	tests := []struct {
@@ -169,15 +151,9 @@ func TestDesignSheetPathRoundTrip(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			uri, err := DesignSheetPath(baseDir, []string{tt.character}, tt.jobID, tt.extension)
-			if err != nil {
-				t.Fatalf("DesignSheetPath() error = %v", err)
-			}
+			uri := DesignSheetLocation(baseDir, []string{tt.character}, tt.jobID, tt.extension)
 
-			prefix, err := CharacterDesignPrefix(baseDir, tt.character)
-			if err != nil {
-				t.Fatalf("CharacterDesignPrefix() error = %v", err)
-			}
+			prefix := CharacterDesignLocation(baseDir, tt.character)
 
 			got, ok := DesignSheetJobID(prefix, uri)
 			if !ok {

@@ -83,13 +83,3 @@ func (c *Config) ApplyDefaults() {
 		c.RequestTimeout = DefaultRequestTimeout
 	}
 }
-
-// Validate checks that the configuration is valid.
-//
-// It rejects nothing (see ErrConfigInvalid for why).
-//
-// Deprecated: It always returns nil and the kit no longer calls it; ApplyDefaults is the
-// whole configuration step. Removed in v2.
-func (c *Config) Validate() error {
-	return nil
-}
