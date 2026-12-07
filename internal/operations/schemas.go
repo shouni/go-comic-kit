@@ -49,6 +49,7 @@ func chapterScriptSchema() map[string]any {
 						"shot":          map[string]any{"type": "string"},
 						"setting":       map[string]any{"type": "string"},
 						"visual_anchor": map[string]any{"type": "string"},
+						"feature":       map[string]any{"type": "boolean"},
 						"characters": map[string]any{
 							"type": "array",
 							"items": map[string]any{

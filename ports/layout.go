@@ -74,3 +74,38 @@ func SlotAspectRatio(state *comic.MangaState, panelID, pageAspectRatio string) (
 type PanelWeigher interface {
 	PanelWeight(panel, previous *comic.Panel, last bool) float64
 }
+
+// PlanPageLayout plans the tier layout of one page of state from its current panels, the
+// way a chapter script does when it is written: each panel weighed by weigher (1.0 each
+// with nil), the script's feature panel (大ゴマ) mark kept, on the work's page ratio
+// (DefaultAspectRatio for a work that records none). It returns false for a page with no
+// panels or a keyframe state.
+//
+// Recorded layouts are never replanned on their own, so a caller that moved a feature mark
+// records the result with state.SetPageLayout. The panels already drawn for that page were
+// drawn at their old slots; SlotAspectRatio tells which of them now want another ratio.
+func PlanPageLayout(state *comic.MangaState, weigher PanelWeigher, page int) (comic.PageLayout, bool) {
+	if state == nil || state.IsKeyframes() || page <= 0 {
+		return comic.PageLayout{}, false
+	}
+	panels := state.PanelsForPage(page)
+	if len(panels) == 0 {
+		return comic.PageLayout{}, false
+	}
+	planned := make([]comic.LayoutPanel, len(panels))
+	for i := range panels {
+		planned[i] = comic.LayoutPanel{ID: panels[i].ID, Weight: 1, Feature: panels[i].Feature}
+		if weigher != nil {
+			var previous *comic.Panel
+			if i > 0 {
+				previous = &panels[i-1]
+			}
+			planned[i].Weight = weigher.PanelWeight(&panels[i], previous, i == len(panels)-1)
+		}
+	}
+	aspect, ok := layout.Ratio(state.AspectRatio)
+	if !ok {
+		aspect, _ = layout.Ratio(layout.DefaultAspectRatio)
+	}
+	return comic.PlanPageLayoutFor(page, planned, aspect), true
+}

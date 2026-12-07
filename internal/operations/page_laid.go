@@ -46,7 +46,7 @@ func (pg *PageImageRunner) layPage(ctx context.Context, state *comic.MangaState,
 		return nil, fmt.Errorf("%w: laying out pages in code needs a letterer and a reader (workflow.Args.LetteringFont or Letterer, and Reader)", ports.ErrInvalidRequest)
 	}
 
-	pageLayout := layoutForPage(state, pg.weigher, page, panels)
+	pageLayout := layoutForPage(state, pg.weigher, page)
 	size := layout.CanvasSize(aspectRatio, imageSize)
 	rightToLeft := comic.ReadsRightToLeft(state.Lang)
 	canvas := image.NewRGBA(image.Rectangle{Max: size})
