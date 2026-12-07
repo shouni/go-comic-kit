@@ -134,9 +134,10 @@ func (pg *PageImageRunner) readPanelImage(ctx context.Context, uri string) (imag
 }
 
 // drawCover scales src to cover dst's rectangle and crops the overflow evenly from both
-// sides, so the middle of the panel stays in the slot.
+// sides, so the middle of the panel stays in the slot. A frame the image model drew around
+// the art is trimmed first (trimPanelMargin), or it would show as a second, inner frame.
 func drawCover(dst *image.RGBA, rect image.Rectangle, src image.Image) {
-	sb := src.Bounds()
+	sb := trimPanelMargin(src)
 	if sb.Empty() || rect.Empty() {
 		return
 	}
