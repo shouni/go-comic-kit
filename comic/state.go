@@ -132,6 +132,10 @@ type MangaState struct {
 	// records it and the caller passes it back on every image call, so one work is never
 	// drawn at two ratios. Empty means the caller's default.
 	AspectRatio string `json:"aspect_ratio,omitempty"`
+	// PanelCount is the exact number of panels every chapter script of this work is written
+	// with (OutlineRequest.PanelCount). Zero leaves the number to the script model, within
+	// the chapter's limit.
+	PanelCount int `json:"panel_count,omitempty"`
 	// Purpose says what the panels are for: PurposeComic (also the empty string) or
 	// PurposeKeyframes. It is decided when the state is made and never changes.
 	Purpose string `json:"purpose,omitempty"`
@@ -186,14 +190,19 @@ type Panel struct {
 	// (ImportShotList). It is empty for a panel written by chapter script generation. The
 	// panel ID stays the regeneration target; SourceID is how the caller maps a panel back
 	// to its cut.
-	SourceID     string            `json:"source_id,omitempty"`
-	Page         int               `json:"page"`
-	Shot         string            `json:"shot,omitempty"`
-	Setting      string            `json:"setting,omitempty"`
-	VisualAnchor string            `json:"visual_anchor"`
-	Characters   []PanelCharacter  `json:"characters"`
-	Dialogues    []DialogueLine    `json:"dialogues"`
-	Generation   *GenerationRecord `json:"generation,omitempty"`
+	SourceID     string           `json:"source_id,omitempty"`
+	Page         int              `json:"page"`
+	Shot         string           `json:"shot,omitempty"`
+	Setting      string           `json:"setting,omitempty"`
+	VisualAnchor string           `json:"visual_anchor"`
+	Characters   []PanelCharacter `json:"characters"`
+	Dialogues    []DialogueLine   `json:"dialogues"`
+	// Feature marks the panel as its page's feature panel (大ゴマ): the page is planned
+	// with it in a full-width tier of its own (PlanPageLayoutFor). Chapter script generation
+	// marks the climax of each page; the caller may move the mark. A page has room for one
+	// on a 3:4 page; SqueezedFeatures reports a mark the layout could not honour.
+	Feature    bool              `json:"feature,omitempty"`
+	Generation *GenerationRecord `json:"generation,omitempty"`
 }
 
 // PanelCharacter describes how one character appears in a panel.

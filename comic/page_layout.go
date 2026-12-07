@@ -227,7 +227,8 @@ const (
 // The rules of PlanPageLayout. A panel with no staging weighs 1.0; the caller's weigher
 // (ports.PanelWeigher) moves it up or down.
 const (
-	// fullWidthWeight is the minimum weight for a full-width feature panel.
+	// fullWidthWeight is the minimum weight for a panel to become the page's feature panel
+	// (its 大ゴマ) when no panel is marked Feature.
 	fullWidthWeight = 1.5
 	// widthTiltWeight is the weight difference that tilts a two-panel tier to 60:40. Below
 	// it, the split is even.
@@ -236,6 +237,9 @@ const (
 	// share. An extreme strip leaves no room for the art.
 	minTierShare = 0.7
 	maxTierShare = 1.7
+	// featureHeightBoost makes the feature panel's tier taller than its weight alone would:
+	// a 大ゴマ is the page's largest panel, not one tier among equals.
+	featureHeightBoost = 1.5
 	// fitMaxSlotAspect / fitMinSlotAspect are the slot shapes fitTierHeights aims for,
 	// inside MaxSlotAspect / MinSlotAspect so the gutters and the rounding to 5% do not
 	// push a slot past them.
@@ -246,79 +250,156 @@ const (
 	companionShare = 0.3
 )
 
-// PlanPageLayout is PlanPageLayoutFor on a 3:4 page (DefaultPageAspect).
-func PlanPageLayout(page int, panelIDs []string, weights []float64) PageLayout {
-	return PlanPageLayoutFor(page, panelIDs, weights, DefaultPageAspect)
+// LayoutPanel is one panel as page planning sees it.
+type LayoutPanel struct {
+	ID string
+	// Weight is the area the panel wants: 1.0 for a panel with no staging (zero or less
+	// means 1.0).
+	Weight float64
+	// Feature asks for the panel to be the page's feature panel (大ゴマ), a full-width tier
+	// of its own (Panel.Feature).
+	Feature bool
 }
 
-// PlanPageLayoutFor decides a page's tiers from its panels' weights (the area each panel
-// wants, 1.0 for a panel with no staging), in panel order, on a page of the given
-// width-to-height ratio (zero or less means DefaultPageAspect). The heaviest panels become
-// full-width feature panels, the rest go into tiers of two, a two-panel tier tilts to
-// 60:40 when their weights differ, and tier heights follow the weights within bounds.
-// Widths and heights are stated in whole percent and each set totals 100.
-//
-// A uniform two-column grid squashes the wide panel that opens a scene to half width and
-// gives a silent pause the same size as the key panel; this is what it replaces.
+// PlanPageLayout is PlanPageLayoutFor on a 3:4 page (DefaultPageAspect) with no panel
+// marked as the feature panel.
+func PlanPageLayout(page int, panelIDs []string, weights []float64) PageLayout {
+	panels := make([]LayoutPanel, len(panelIDs))
+	for i, id := range panelIDs {
+		panels[i] = LayoutPanel{ID: id}
+		if i < len(weights) {
+			panels[i].Weight = weights[i]
+		}
+	}
+	return PlanPageLayoutFor(page, panels, DefaultPageAspect)
+}
+
+// PlanPageLayoutFor decides a page's tiers on a page of the given width-to-height ratio
+// (zero or less means DefaultPageAspect), keeping the panels' order. It is laid out the way
+// a Japanese manga page is: one feature panel (大ゴマ) gets a full-width tier of its own,
+// and the other panels share tiers of two or three, which sets the pace before and after
+// it. The feature panel is the one marked Feature; with none marked, the heaviest panel
+// when it weighs fullWidthWeight or more (the later one on a tie, nearer the climax); with
+// no such panel, the page has none. A two-panel tier tilts to 60:40 when the weights
+// differ, and tier heights follow the weights, the feature tier boosted. Widths and heights
+// are stated in whole percent and each set totals 100.
 //
 // Every slot must also keep a shape a panel can be drawn at, between MinSlotAspect and
 // MaxSlotAspect: a panel is drawn at the accepted ratio nearest its slot and cropped into
-// it, so a slot wider than 21:9 cuts off the top and bottom of whatever was drawn. When the
-// rules above give such a slot (two feature panels that leave a light panel without a
-// partner, so it takes a full-width strip of its own: six panels became five tiers, two of
-// them 5:1, and the figures in them lost their heads), every order-keeping arrangement of
-// tiers of one to MaxLayoutTierPanels panels is tried and the one whose slots fit best is
-// taken, then the one that best follows the weights, then the one with fewer tiers. Tier
-// heights are raised for a wide slot and lowered for a narrow one before rounding.
-func PlanPageLayoutFor(page int, panelIDs []string, weights []float64, pageAspect float64) PageLayout {
+// it, so a slot wider than 21:9 cuts off the top and bottom of whatever was drawn (a six-
+// panel 3:4 page once came out as five tiers with two 5:1 strips, and the figures in them
+// lost their heads). A full-width tier on a 3:4 page must be about a third of the page
+// tall, so such a page has room for one feature panel: a second one marked Feature shares
+// a tier (SqueezedFeatures reports it).
+//
+// Every order-keeping arrangement of tiers of one to MaxLayoutTierPanels panels (at most
+// MaxLayoutTiers) is scored: slots that fit first, then the arrangement (featureCost), then
+// fewer tiers.
+func PlanPageLayoutFor(page int, panels []LayoutPanel, pageAspect float64) PageLayout {
 	if pageAspect <= 0 {
 		pageAspect = DefaultPageAspect
 	}
-	n := len(panelIDs)
+	n := len(panels)
 	layout := PageLayout{Page: page}
 	switch n {
 	case 0:
 		return layout
 	case 1:
-		layout.Tiers = []LayoutTier{{Height: 100, Slots: []LayoutSlot{{PanelID: panelIDs[0], Width: 100}}}}
+		layout.Tiers = []LayoutTier{{Height: 100, Slots: []LayoutSlot{{PanelID: panels[0].ID, Width: 100}}}}
 		return layout
 	}
+	ids := make([]string, n)
 	w := make([]float64, n)
-	for i := range w {
+	for i, p := range panels {
+		ids[i] = p.ID
 		w[i] = 1
-		if i < len(weights) && weights[i] > 0 {
-			w[i] = weights[i]
+		if p.Weight > 0 {
+			w[i] = p.Weight
 		}
 	}
-
-	first := buildLayout(page, panelIDs, w, packTiers(chooseFullWidth(w)), pageAspect)
-	if slotMisfit(first, pageAspect) == 0 {
-		return first
+	if marked := markedFeatures(panels); marked != nil {
+		planned, _ := planTiers(page, ids, w, marked, pageAspect)
+		return planned
 	}
-	best := first
-	bestScore := layoutScore{misfit: slotMisfit(first, pageAspect), penalty: weightPenalty(first, panelIDs, w), tiers: len(first.Tiers)}
-	for _, tiers := range orderedTierings(n, MaxLayoutTierPanels) {
+	// Nothing marked: the heaviest panel becomes the 大ゴマ, the later one of a tie (nearer
+	// the climax), unless it cannot have a full-width tier with every slot drawable (the last
+	// panel after a 大ゴマ would need one too); then the next candidate is tried.
+	for _, candidate := range featureCandidates(w) {
+		feature := make([]bool, n)
+		feature[candidate] = true
+		planned, score := planTiers(page, ids, w, feature, pageAspect)
+		if score.misfit == 0 && score.cost < 10 {
+			return planned
+		}
+	}
+	planned, _ := planTiers(page, ids, w, make([]bool, n), pageAspect)
+	return planned
+}
+
+// planTiers scores every order-keeping arrangement of the panels for the given feature
+// panels and returns the best with its score.
+func planTiers(page int, ids []string, w []float64, feature []bool, pageAspect float64) (PageLayout, layoutScore) {
+	var best PageLayout
+	var bestScore layoutScore
+	found := false
+	for _, tiers := range orderedTierings(len(ids), MaxLayoutTierPanels) {
 		if len(tiers) > MaxLayoutTiers {
 			continue
 		}
-		candidate := buildLayout(page, panelIDs, w, tiers, pageAspect)
-		score := layoutScore{misfit: slotMisfit(candidate, pageAspect), penalty: weightPenalty(candidate, panelIDs, w), tiers: len(tiers)}
-		if score.less(bestScore) {
-			best, bestScore = candidate, score
+		candidate := buildLayout(page, ids, w, feature, tiers, pageAspect)
+		score := layoutScore{
+			misfit: slotMisfit(candidate, pageAspect),
+			cost:   featureCost(tiers, w, feature),
+			tiers:  len(tiers),
+		}
+		if !found || score.less(bestScore) {
+			best, bestScore, found = candidate, score, true
 		}
 	}
-	return best
+	return best, bestScore
+}
+
+// markedFeatures returns the panels marked Feature, or nil when none is.
+func markedFeatures(panels []LayoutPanel) []bool {
+	var feature []bool
+	for i, p := range panels {
+		if p.Feature {
+			if feature == nil {
+				feature = make([]bool, len(panels))
+			}
+			feature[i] = true
+		}
+	}
+	return feature
+}
+
+// featureCandidates returns the panels that weigh fullWidthWeight or more, heaviest first and
+// the later one first on a tie.
+func featureCandidates(w []float64) []int {
+	var out []int
+	for i := range w {
+		if w[i] >= fullWidthWeight {
+			out = append(out, i)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b int) int {
+		if c := cmp.Compare(w[b], w[a]); c != 0 {
+			return c
+		}
+		return cmp.Compare(b, a)
+	})
+	return out
 }
 
 // buildLayout turns tiers of panel indices into a layout: widths by tierWidths, heights by
 // fitTierHeights.
-func buildLayout(page int, panelIDs []string, w []float64, tiers [][]int, pageAspect float64) PageLayout {
+func buildLayout(page int, panelIDs []string, w []float64, feature []bool, tiers [][]int, pageAspect float64) PageLayout {
 	layout := PageLayout{Page: page}
 	widths := make([][]int, len(tiers))
 	for t, tier := range tiers {
 		widths[t] = tierWidths(tier, w)
 	}
-	heights := fitTierHeights(tiers, widths, w, pageAspect)
+	heights := fitTierHeights(tiers, widths, w, feature, pageAspect)
 	for t, tier := range tiers {
 		lt := LayoutTier{Height: float64(heights[t])}
 		for pos, idx := range tier {
@@ -329,65 +410,21 @@ func buildLayout(page int, panelIDs []string, w []float64, tiers [][]int, pageAs
 	return layout
 }
 
-// chooseFullWidth picks the full-width panels in order of weight.
-func chooseFullWidth(weights []float64) []bool {
-	n := len(weights)
-	order := make([]int, n)
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(weights[b], weights[a]) })
-
-	limit := 2
-	if n == 3 {
-		limit = 1 // more full-width panels turn a short page into a stack of strips
-	}
-	count := 0
-	for _, i := range order {
-		if count >= limit || weights[i] < fullWidthWeight {
-			break
-		}
-		count++
-	}
-	// With an odd number of half-width panels, the leftover one's tier ends up full width
-	// anyway and only adds a tier. Keep the count even.
-	if (n-count)%2 == 1 {
-		if count < limit {
-			count++
-		} else {
-			count--
-		}
-	}
-
-	full := make([]bool, n)
-	for _, i := range order[:count] {
-		full[i] = true
-	}
-	return full
-}
-
-// packTiers packs the panels into tiers, keeping their order. A full-width panel gets a
-// tier of its own, and so does a half-width panel left without a partner.
-func packTiers(full []bool) [][]int {
-	var tiers [][]int
-	for i := 0; i < len(full); {
-		if !full[i] && i+1 < len(full) && !full[i+1] {
-			tiers = append(tiers, []int{i, i + 1})
-			i += 2
-			continue
-		}
-		tiers = append(tiers, []int{i})
-		i++
-	}
-	return tiers
-}
-
-// tierWidths returns the widths (%) within a tier, tilting to 60:40 only when the weights differ.
+// tierWidths returns the widths (%) within a tier: a two-panel tier tilts to 60:40 only when
+// the weights differ, a three-panel tier is even.
 func tierWidths(tier []int, weights []float64) []int {
 	switch len(tier) {
 	case 1:
 		return []int{100}
 	case 2:
+		switch diff := weights[tier[0]] - weights[tier[1]]; {
+		case diff >= widthTiltWeight:
+			return []int{60, 40}
+		case -diff >= widthTiltWeight:
+			return []int{40, 60}
+		default:
+			return []int{50, 50}
+		}
 	default:
 		even := make([]float64, len(tier))
 		for i := range even {
@@ -395,20 +432,12 @@ func tierWidths(tier []int, weights []float64) []int {
 		}
 		return distributePercent(even, float64(len(tier)), len(tier))
 	}
-	switch diff := weights[tier[0]] - weights[tier[1]]; {
-	case diff >= widthTiltWeight:
-		return []int{60, 40}
-	case -diff >= widthTiltWeight:
-		return []int{40, 60}
-	default:
-		return []int{50, 50}
-	}
 }
 
 // tierShares returns the tiers' heights as fractions totalling 1, by weight: a tier is as
-// tall as its heaviest panel plus companionShare of the rest, within minTierShare and
-// maxTierShare of the even share.
-func tierShares(tiers [][]int, weights []float64) []float64 {
+// tall as its heaviest panel plus companionShare of the rest, a feature panel's tier
+// featureHeightBoost taller, within minTierShare and maxTierShare of the even share.
+func tierShares(tiers [][]int, weights []float64, feature []bool) []float64 {
 	count := len(tiers)
 	shares := make([]float64, count)
 	if count == 1 {
@@ -423,6 +452,9 @@ func tierShares(tiers [][]int, weights []float64) []float64 {
 			top = math.Max(top, weights[idx])
 		}
 		shares[i] = top + companionShare*(sum-top)
+		if len(tier) == 1 && feature[tier[0]] {
+			shares[i] *= featureHeightBoost
+		}
 		total += shares[i]
 	}
 	even := 1.0 / float64(count)
@@ -442,14 +474,13 @@ func tierShares(tiers [][]int, weights []float64) []float64 {
 // than fitMaxSlotAspect and lowered until its narrowest is no narrower than
 // fitMinSlotAspect, and the other tiers give or take the difference in proportion. The
 // targets sit inside MinSlotAspect / MaxSlotAspect to leave room for the gutters and the
-// rounding to 5%. A tier whose slots already fit keeps its weighted height, so a layout
-// that fit before is unchanged. The total is always 100.
-func fitTierHeights(tiers [][]int, widths [][]int, weights []float64, pageAspect float64) []int {
+// rounding to 5%. The total is always 100.
+func fitTierHeights(tiers [][]int, widths [][]int, weights []float64, feature []bool, pageAspect float64) []int {
 	count := len(tiers)
 	if count == 1 {
 		return []int{100}
 	}
-	h := tierShares(tiers, weights)
+	h := tierShares(tiers, weights, feature)
 	lower := make([]float64, count)
 	upper := make([]float64, count)
 	for t := range tiers {
@@ -527,40 +558,37 @@ func slotMisfit(layout PageLayout, pageAspect float64) float64 {
 	return misfit
 }
 
-// weightPenalty says how far an arrangement strays from the weights: a heavy panel
-// (fullWidthWeight or more) sharing a tier costs its weight for every other panel in the
-// tier, so the heaviest panel (a climax) is the last to be squeezed and a tier of three
-// costs twice a tier of two; a light panel alone in a full-width tier costs 0.5, and any
-// tier of three 0.5 more (its slots are narrow).
-func weightPenalty(layout PageLayout, panelIDs []string, weights []float64) float64 {
-	index := make(map[string]int, len(panelIDs))
-	for i, id := range panelIDs {
-		index[id] = i
-	}
-	penalty := 0.0
-	for _, tier := range layout.Tiers {
-		if len(tier.Slots) >= 3 {
-			penalty += 0.5
+// featureCost says how far an arrangement strays from a manga page: a feature panel that
+// shares its tier costs 10 (it is not a 大ゴマ then), any other panel alone in a tier costs 2
+// (a full-width strip that is not the feature), a tier of three costs 0.5 (its slots are
+// narrow), and a heavy panel squeezed beside others costs a tenth of its weight per
+// neighbour, so between equal arrangements the heavier panels get the wider slots.
+func featureCost(tiers [][]int, weights []float64, feature []bool) float64 {
+	cost := 0.0
+	for _, tier := range tiers {
+		if len(tier) >= 3 {
+			cost += 0.5
 		}
-		for _, slot := range tier.Slots {
-			heavy := weights[index[slot.PanelID]] >= fullWidthWeight
+		for _, idx := range tier {
 			switch {
-			case len(tier.Slots) == 1 && !heavy:
-				penalty += 0.5
-			case len(tier.Slots) > 1 && heavy:
-				penalty += weights[index[slot.PanelID]] * float64(len(tier.Slots)-1)
+			case feature[idx] && len(tier) > 1:
+				cost += 10
+			case !feature[idx] && len(tier) == 1:
+				cost += 2
+			case len(tier) > 1 && weights[idx] >= fullWidthWeight:
+				cost += 0.1 * weights[idx] * float64(len(tier)-1)
 			}
 		}
 	}
-	return penalty
+	return cost
 }
 
-// layoutScore ranks candidate layouts: fitting slots first, then following the weights,
-// then fewer tiers.
+// layoutScore ranks candidate layouts: fitting slots first, then the arrangement, then fewer
+// tiers.
 type layoutScore struct {
-	misfit  float64
-	penalty float64
-	tiers   int
+	misfit float64
+	cost   float64
+	tiers  int
 }
 
 func (s layoutScore) less(o layoutScore) bool {
@@ -568,8 +596,8 @@ func (s layoutScore) less(o layoutScore) bool {
 	if math.Abs(s.misfit-o.misfit) > epsilon {
 		return s.misfit < o.misfit
 	}
-	if math.Abs(s.penalty-o.penalty) > epsilon {
-		return s.penalty < o.penalty
+	if math.Abs(s.cost-o.cost) > epsilon {
+		return s.cost < o.cost
 	}
 	return s.tiers < o.tiers
 }
@@ -596,6 +624,34 @@ func orderedTierings(n, maxPer int) [][][]int {
 				tiering = append(tiering, shifted)
 			}
 			out = append(out, tiering)
+		}
+	}
+	return out
+}
+
+// SqueezedFeatures returns the IDs of the panels marked Feature that do not have a tier of
+// their own in their page's recorded layout: the page had no room for another full-width
+// tier (see PlanPageLayoutFor), or the layout was provided or planned before the mark.
+func (s *MangaState) SqueezedFeatures() []string {
+	if s == nil {
+		return nil
+	}
+	var out []string
+	for i := range s.Panels {
+		p := &s.Panels[i]
+		if !p.Feature {
+			continue
+		}
+		layout := s.PageLayoutFor(p.Page)
+		if layout == nil {
+			continue
+		}
+		for _, tier := range layout.Tiers {
+			for _, slot := range tier.Slots {
+				if slot.PanelID == p.ID && len(tier.Slots) > 1 {
+					out = append(out, p.ID)
+				}
+			}
 		}
 	}
 	return out

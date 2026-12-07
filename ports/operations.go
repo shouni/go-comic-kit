@@ -35,6 +35,11 @@ type OutlineRequest struct {
 	// ErrInvalidRequest. The kit does not apply it by itself: pass the recorded value on
 	// each image call.
 	AspectRatio string
+	// PanelCount is the exact number of panels each chapter is written with, recorded as
+	// MangaState.PanelCount so a chapter regenerated later has as many. Zero leaves the
+	// number to the script model; a negative value is ErrInvalidRequest. A count above a
+	// chapter's limit is refused when that chapter is written.
+	PanelCount int
 	// Model is the text model that writes the outline (required).
 	// A call with an empty string is ErrInvalidRequest, and the AI API is not called.
 	Model string
@@ -66,6 +71,11 @@ type ChapterScriptOptions struct {
 	// break an eight-panel chapter onto two pages. Pagination covers the whole work, so like
 	// MaxPanels it is the work's format: pass the same value for every chapter of a work.
 	MaxPanelsPerPage int
+	// PanelCount is the exact number of panels to write. 0 uses MangaState.PanelCount, and
+	// when that is 0 too the script model chooses, within MaxPanels. A count above MaxPanels
+	// is ErrInvalidRequest. The model is asked once more when it writes a different number;
+	// a longer answer is then cut to the count and a shorter one is ErrGeneration.
+	PanelCount int
 }
 
 // ChapterScriptGenerator is the contract that generates the panels (script) of the given

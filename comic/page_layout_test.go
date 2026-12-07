@@ -272,6 +272,24 @@ func featureWeights(n int) []float64 {
 	return w
 }
 
+func layoutPanels(ids []string, weights []float64) []LayoutPanel {
+	panels := make([]LayoutPanel, len(ids))
+	for i, id := range ids {
+		panels[i] = LayoutPanel{ID: id, Weight: weights[i]}
+	}
+	return panels
+}
+
+func tierIDs(layout PageLayout) [][]string {
+	out := make([][]string, len(layout.Tiers))
+	for i, tier := range layout.Tiers {
+		for _, slot := range tier.Slots {
+			out[i] = append(out[i], slot.PanelID)
+		}
+	}
+	return out
+}
+
 // Every planned slot keeps a shape a panel can be drawn at (MinSlotAspect..MaxSlotAspect),
 // on each page shape and for even, feature-heavy and mixed weights. A slot outside it crops
 // away what was drawn: six panels once became five tiers on a 3:4 page, two of them 5:1
@@ -295,7 +313,7 @@ func TestPlannedSlotsKeepADrawableShape(t *testing.T) {
 				for i := range ids {
 					ids[i] = string(rune('a' + i))
 				}
-				layout := PlanPageLayoutFor(1, ids, weights, page.aspect)
+				layout := PlanPageLayoutFor(1, layoutPanels(ids, weights), page.aspect)
 				if got := layout.PanelIDs(); !slices.Equal(got, ids) {
 					t.Fatalf("%s n=%d: PanelIDs = %v, want %v", page.name, n, got, ids)
 				}
@@ -313,37 +331,82 @@ func TestPlannedSlotsKeepADrawableShape(t *testing.T) {
 	}
 }
 
-// The six-panel song page that came out as five tiers: two feature panels in the middle
-// left panels 3 and 6 without a partner. Now it is three tiers of two, each tilted toward
-// its heavier panel.
-func TestSixPanelPageNoLongerStacksStrips(t *testing.T) {
+// The six-panel song page that came out as five tiers. Now one of the two heaviest panels is
+// the page's 大ゴマ and the rest share tiers; the 大ゴマ is the tallest tier. The later of the
+// two (p5) cannot be it: p6 after it would need a full-width tier too, and a 3:4 page has no
+// room for two, so the earlier one (p4) is taken.
+func TestSixPanelPageHasOneFeaturePanel(t *testing.T) {
 	t.Parallel()
 	ids := []string{"p1", "p2", "p3", "p4", "p5", "p6"}
-	layout := PlanPageLayoutFor(1, ids, []float64{2.2, 1, 1.4, 2.6, 2.6, 1.9}, 3.0/4)
-	if len(layout.Tiers) != 3 {
-		t.Fatalf("tiers = %+v, want 3", layout.Tiers)
-	}
-	for _, tier := range layout.Tiers {
-		if len(tier.Slots) != 2 {
-			t.Errorf("tier %+v, want two panels", tier)
+	layout := PlanPageLayoutFor(1, layoutPanels(ids, []float64{2.2, 1, 1.4, 2.6, 2.6, 1.9}), 3.0/4)
+	got := tierIDs(layout)
+	singles := 0
+	for _, tier := range got {
+		if len(tier) == 1 {
+			singles++
 		}
 	}
-	if p4 := layout.Tiers[1].Slots[1]; p4.PanelID != "p4" || p4.Width != 60 {
-		t.Errorf("second tier = %+v, want the climax p4 at 60%%", layout.Tiers[1].Slots)
+	if singles != 1 {
+		t.Fatalf("tiers = %v, want exactly one full-width tier (the 大ゴマ)", got)
+	}
+	for i, tier := range got {
+		if len(tier) == 1 {
+			if tier[0] != "p4" {
+				t.Errorf("tiers = %v, want p4 alone", got)
+			}
+			for j, other := range layout.Tiers {
+				if j != i && other.Height >= layout.Tiers[i].Height {
+					t.Errorf("heights = %+v, want the 大ゴマ tier tallest", layout.Tiers)
+				}
+			}
+		}
 	}
 }
 
-// A layout that already fits is the one the weight rules give, so pages that were fine keep
-// their arrangement.
-func TestFittingLayoutKeepsTheWeightRules(t *testing.T) {
+// A panel marked Feature becomes the 大ゴマ whatever the weights say.
+func TestMarkedFeaturePanelGetsItsOwnTier(t *testing.T) {
 	t.Parallel()
-	ids := []string{"wide", "talk", "pause"}
-	weights := []float64{2.2, 1.6, 0.6}
-	got := PlanPageLayoutFor(1, ids, weights, 3.0/4)
-	want := buildLayout(1, ids, weights, packTiers(chooseFullWidth(weights)), 3.0/4)
-	if !slices.EqualFunc(got.Tiers, want.Tiers, func(a, b LayoutTier) bool {
-		return a.Height == b.Height && slices.Equal(a.Slots, b.Slots)
-	}) {
-		t.Errorf("layout = %+v, want the weight rules' %+v", got.Tiers, want.Tiers)
+	panels := layoutPanels([]string{"p1", "p2", "p3", "p4", "p5", "p6"}, []float64{2.2, 1, 1.4, 2.6, 2.6, 1.9})
+	panels[3].Feature = true
+	got := tierIDs(PlanPageLayoutFor(1, panels, 3.0/4))
+	for _, tier := range got {
+		if slices.Contains(tier, "p4") && len(tier) != 1 {
+			t.Errorf("tiers = %v, want p4 alone", got)
+		}
+		if len(tier) == 1 && tier[0] != "p4" {
+			t.Errorf("tiers = %v, want no full-width tier but p4's", got)
+		}
+	}
+}
+
+// A 3:4 page has room for one full-width tier among six panels: a second mark shares a tier,
+// and SqueezedFeatures reports it once the layout is recorded.
+func TestSecondFeatureOnA34PageIsReported(t *testing.T) {
+	t.Parallel()
+	state := &MangaState{}
+	for i := 1; i <= 6; i++ {
+		state.Panels = append(state.Panels, Panel{ID: string(rune('a' + i - 1)), Page: 1})
+	}
+	state.Panels[0].Feature = true
+	state.Panels[3].Feature = true
+	panels := make([]LayoutPanel, len(state.Panels))
+	for i, p := range state.Panels {
+		panels[i] = LayoutPanel{ID: p.ID, Feature: p.Feature}
+	}
+	state.SetPageLayout(PlanPageLayoutFor(1, panels, 3.0/4))
+	if got := state.SqueezedFeatures(); len(got) != 1 {
+		t.Errorf("SqueezedFeatures = %v (tiers %v), want one of the two marks", got, tierIDs(*state.PageLayoutFor(1)))
+	}
+}
+
+// With no staging (every panel 1.0) and nothing marked, a page has no 大ゴマ: nothing is
+// heavier than the rest, so the panels share tiers.
+func TestEvenPageHasNoFeaturePanel(t *testing.T) {
+	t.Parallel()
+	got := tierIDs(PlanPageLayout(1, []string{"a", "b", "c", "d", "e", "f"}, nil))
+	for _, tier := range got {
+		if len(tier) == 1 {
+			t.Errorf("tiers = %v, want no full-width tier", got)
+		}
 	}
 }

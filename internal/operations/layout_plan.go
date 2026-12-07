@@ -7,23 +7,22 @@ import (
 )
 
 // planPageLayout plans the tier layout of one page from its panels, weighing each with the
-// caller's weigher (1.0 each without one), on the work's page shape (pageAspect). The geometry is comic.PlanPageLayout's; what a
+// caller's weigher (1.0 each without one) and keeping the script's feature panel (大ゴマ)
+// mark, on the work's page shape (pageAspect). The geometry is comic.PlanPageLayout's; what a
 // shot is called, and so how much area it wants, is the caller's vocabulary.
 func planPageLayout(state *comic.MangaState, weigher ports.PanelWeigher, page int, panels []comic.Panel) comic.PageLayout {
-	ids := make([]string, len(panels))
-	weights := make([]float64, len(panels))
+	planned := make([]comic.LayoutPanel, len(panels))
 	for i := range panels {
-		ids[i] = panels[i].ID
-		weights[i] = 1
+		planned[i] = comic.LayoutPanel{ID: panels[i].ID, Weight: 1, Feature: panels[i].Feature}
 		if weigher != nil {
 			var previous *comic.Panel
 			if i > 0 {
 				previous = &panels[i-1]
 			}
-			weights[i] = weigher.PanelWeight(&panels[i], previous, i == len(panels)-1)
+			planned[i].Weight = weigher.PanelWeight(&panels[i], previous, i == len(panels)-1)
 		}
 	}
-	return comic.PlanPageLayoutFor(page, ids, weights, pageAspect(state))
+	return comic.PlanPageLayoutFor(page, planned, pageAspect(state))
 }
 
 // pageAspect returns the width-to-height ratio of the work's pages: its recorded ratio, or
