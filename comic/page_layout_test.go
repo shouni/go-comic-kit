@@ -271,3 +271,79 @@ func featureWeights(n int) []float64 {
 	}
 	return w
 }
+
+// Every planned slot keeps a shape a panel can be drawn at (MinSlotAspect..MaxSlotAspect),
+// on each page shape and for even, feature-heavy and mixed weights. A slot outside it crops
+// away what was drawn: six panels once became five tiers on a 3:4 page, two of them 5:1
+// strips, and the figures in them lost their heads.
+func TestPlannedSlotsKeepADrawableShape(t *testing.T) {
+	t.Parallel()
+	mixed := func(n int) []float64 {
+		w := make([]float64, n)
+		for i := range w {
+			w[i] = []float64{2.2, 1, 1.4, 2.6, 2.6, 1.9, 0.6, 1.6}[i%8]
+		}
+		return w
+	}
+	for _, page := range []struct {
+		name   string
+		aspect float64
+	}{{"3:4", 3.0 / 4}, {"9:16", 9.0 / 16}, {"1:1", 1}} {
+		for n := 2; n <= MaxLayoutPanels; n++ {
+			for _, weights := range [][]float64{evenWeights(n), featureWeights(n), mixed(n)} {
+				ids := make([]string, n)
+				for i := range ids {
+					ids[i] = string(rune('a' + i))
+				}
+				layout := PlanPageLayoutFor(1, ids, weights, page.aspect)
+				if got := layout.PanelIDs(); !slices.Equal(got, ids) {
+					t.Fatalf("%s n=%d: PanelIDs = %v, want %v", page.name, n, got, ids)
+				}
+				if len(layout.Tiers) > MaxLayoutTiers {
+					t.Errorf("%s n=%d %v: %d tiers, want at most %d", page.name, n, weights, len(layout.Tiers), MaxLayoutTiers)
+				}
+				for _, id := range ids {
+					aspect, _ := layout.SlotAspect(id, page.aspect)
+					if aspect > MaxSlotAspect+1e-9 || aspect < MinSlotAspect-1e-9 {
+						t.Errorf("%s n=%d %v: slot %s is %.2f:1, want %.2f..%.2f", page.name, n, weights, id, aspect, MinSlotAspect, MaxSlotAspect)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The six-panel song page that came out as five tiers: two feature panels in the middle
+// left panels 3 and 6 without a partner. Now it is three tiers of two, each tilted toward
+// its heavier panel.
+func TestSixPanelPageNoLongerStacksStrips(t *testing.T) {
+	t.Parallel()
+	ids := []string{"p1", "p2", "p3", "p4", "p5", "p6"}
+	layout := PlanPageLayoutFor(1, ids, []float64{2.2, 1, 1.4, 2.6, 2.6, 1.9}, 3.0/4)
+	if len(layout.Tiers) != 3 {
+		t.Fatalf("tiers = %+v, want 3", layout.Tiers)
+	}
+	for _, tier := range layout.Tiers {
+		if len(tier.Slots) != 2 {
+			t.Errorf("tier %+v, want two panels", tier)
+		}
+	}
+	if p4 := layout.Tiers[1].Slots[1]; p4.PanelID != "p4" || p4.Width != 60 {
+		t.Errorf("second tier = %+v, want the climax p4 at 60%%", layout.Tiers[1].Slots)
+	}
+}
+
+// A layout that already fits is the one the weight rules give, so pages that were fine keep
+// their arrangement.
+func TestFittingLayoutKeepsTheWeightRules(t *testing.T) {
+	t.Parallel()
+	ids := []string{"wide", "talk", "pause"}
+	weights := []float64{2.2, 1.6, 0.6}
+	got := PlanPageLayoutFor(1, ids, weights, 3.0/4)
+	want := buildLayout(1, ids, weights, packTiers(chooseFullWidth(weights)), 3.0/4)
+	if !slices.EqualFunc(got.Tiers, want.Tiers, func(a, b LayoutTier) bool {
+		return a.Height == b.Height && slices.Equal(a.Slots, b.Slots)
+	}) {
+		t.Errorf("layout = %+v, want the weight rules' %+v", got.Tiers, want.Tiers)
+	}
+}

@@ -215,6 +215,15 @@ func splitSpan(start, length, gutter float64, weights []float64) [][2]int {
 	return spans
 }
 
+// The slot shapes a planned layout keeps to: the widest and the narrowest ratio a panel can be
+// drawn at (21:9 and 9:16). A slot outside them crops away what was drawn.
+const (
+	MaxSlotAspect = 21.0 / 9
+	MinSlotAspect = 9.0 / 16
+	// DefaultPageAspect is the page shape PlanPageLayout assumes: 3:4, the default ratio.
+	DefaultPageAspect = 3.0 / 4
+)
+
 // The rules of PlanPageLayout. A panel with no staging weighs 1.0; the caller's weigher
 // (ports.PanelWeigher) moves it up or down.
 const (
@@ -227,20 +236,44 @@ const (
 	// share. An extreme strip leaves no room for the art.
 	minTierShare = 0.7
 	maxTierShare = 1.7
+	// fitMaxSlotAspect / fitMinSlotAspect are the slot shapes fitTierHeights aims for,
+	// inside MaxSlotAspect / MinSlotAspect so the gutters and the rounding to 5% do not
+	// push a slot past them.
+	fitMaxSlotAspect = 2.1
+	fitMinSlotAspect = 0.62
 	// companionShare is how much the partner panel in a tier adds to the tier's height.
 	// Deciding by the taller one alone squashes a two-panel tier to a one-panel tier's height.
 	companionShare = 0.3
 )
 
-// PlanPageLayout decides a page's tiers from its panels' weights (the area each panel
-// wants, 1.0 for a panel with no staging), in panel order. The heaviest panels become
+// PlanPageLayout is PlanPageLayoutFor on a 3:4 page (DefaultPageAspect).
+func PlanPageLayout(page int, panelIDs []string, weights []float64) PageLayout {
+	return PlanPageLayoutFor(page, panelIDs, weights, DefaultPageAspect)
+}
+
+// PlanPageLayoutFor decides a page's tiers from its panels' weights (the area each panel
+// wants, 1.0 for a panel with no staging), in panel order, on a page of the given
+// width-to-height ratio (zero or less means DefaultPageAspect). The heaviest panels become
 // full-width feature panels, the rest go into tiers of two, a two-panel tier tilts to
 // 60:40 when their weights differ, and tier heights follow the weights within bounds.
 // Widths and heights are stated in whole percent and each set totals 100.
 //
 // A uniform two-column grid squashes the wide panel that opens a scene to half width and
 // gives a silent pause the same size as the key panel; this is what it replaces.
-func PlanPageLayout(page int, panelIDs []string, weights []float64) PageLayout {
+//
+// Every slot must also keep a shape a panel can be drawn at, between MinSlotAspect and
+// MaxSlotAspect: a panel is drawn at the accepted ratio nearest its slot and cropped into
+// it, so a slot wider than 21:9 cuts off the top and bottom of whatever was drawn. When the
+// rules above give such a slot (two feature panels that leave a light panel without a
+// partner, so it takes a full-width strip of its own: six panels became five tiers, two of
+// them 5:1, and the figures in them lost their heads), every order-keeping arrangement of
+// tiers of one to MaxLayoutTierPanels panels is tried and the one whose slots fit best is
+// taken, then the one that best follows the weights, then the one with fewer tiers. Tier
+// heights are raised for a wide slot and lowered for a narrow one before rounding.
+func PlanPageLayoutFor(page int, panelIDs []string, weights []float64, pageAspect float64) PageLayout {
+	if pageAspect <= 0 {
+		pageAspect = DefaultPageAspect
+	}
 	n := len(panelIDs)
 	layout := PageLayout{Page: page}
 	switch n {
@@ -258,13 +291,38 @@ func PlanPageLayout(page int, panelIDs []string, weights []float64) PageLayout {
 		}
 	}
 
-	tiers := packTiers(chooseFullWidth(w))
-	heights := tierHeights(tiers, w)
+	first := buildLayout(page, panelIDs, w, packTiers(chooseFullWidth(w)), pageAspect)
+	if slotMisfit(first, pageAspect) == 0 {
+		return first
+	}
+	best := first
+	bestScore := layoutScore{misfit: slotMisfit(first, pageAspect), penalty: weightPenalty(first, panelIDs, w), tiers: len(first.Tiers)}
+	for _, tiers := range orderedTierings(n, MaxLayoutTierPanels) {
+		if len(tiers) > MaxLayoutTiers {
+			continue
+		}
+		candidate := buildLayout(page, panelIDs, w, tiers, pageAspect)
+		score := layoutScore{misfit: slotMisfit(candidate, pageAspect), penalty: weightPenalty(candidate, panelIDs, w), tiers: len(tiers)}
+		if score.less(bestScore) {
+			best, bestScore = candidate, score
+		}
+	}
+	return best
+}
+
+// buildLayout turns tiers of panel indices into a layout: widths by tierWidths, heights by
+// fitTierHeights.
+func buildLayout(page int, panelIDs []string, w []float64, tiers [][]int, pageAspect float64) PageLayout {
+	layout := PageLayout{Page: page}
+	widths := make([][]int, len(tiers))
 	for t, tier := range tiers {
-		widths := tierWidths(tier, w)
+		widths[t] = tierWidths(tier, w)
+	}
+	heights := fitTierHeights(tiers, widths, w, pageAspect)
+	for t, tier := range tiers {
 		lt := LayoutTier{Height: float64(heights[t])}
 		for pos, idx := range tier {
-			lt.Slots = append(lt.Slots, LayoutSlot{PanelID: panelIDs[idx], Width: float64(widths[pos])})
+			lt.Slots = append(lt.Slots, LayoutSlot{PanelID: panelIDs[idx], Width: float64(widths[t][pos])})
 		}
 		layout.Tiers = append(layout.Tiers, lt)
 	}
@@ -326,8 +384,16 @@ func packTiers(full []bool) [][]int {
 
 // tierWidths returns the widths (%) within a tier, tilting to 60:40 only when the weights differ.
 func tierWidths(tier []int, weights []float64) []int {
-	if len(tier) == 1 {
+	switch len(tier) {
+	case 1:
 		return []int{100}
+	case 2:
+	default:
+		even := make([]float64, len(tier))
+		for i := range even {
+			even[i] = 1
+		}
+		return distributePercent(even, float64(len(tier)), len(tier))
 	}
 	switch diff := weights[tier[0]] - weights[tier[1]]; {
 	case diff >= widthTiltWeight:
@@ -339,13 +405,16 @@ func tierWidths(tier []int, weights []float64) []int {
 	}
 }
 
-// tierHeights distributes the tiers' heights (%) by weight. The total is always 100.
-func tierHeights(tiers [][]int, weights []float64) []int {
+// tierShares returns the tiers' heights as fractions totalling 1, by weight: a tier is as
+// tall as its heaviest panel plus companionShare of the rest, within minTierShare and
+// maxTierShare of the even share.
+func tierShares(tiers [][]int, weights []float64) []float64 {
 	count := len(tiers)
-	if count == 1 {
-		return []int{100}
-	}
 	shares := make([]float64, count)
+	if count == 1 {
+		shares[0] = 1
+		return shares
+	}
 	total := 0.0
 	for i, tier := range tiers {
 		sum, top := 0.0, 0.0
@@ -362,7 +431,174 @@ func tierHeights(tiers [][]int, weights []float64) []int {
 		shares[i] = math.Min(math.Max(shares[i]/total, even*minTierShare), even*maxTierShare)
 		sum += shares[i]
 	}
-	return distributePercent(shares, sum, count)
+	for i := range shares {
+		shares[i] /= sum
+	}
+	return shares
+}
+
+// fitTierHeights distributes the tiers' heights (%) by weight (tierShares), then moves them
+// so every slot keeps a drawable shape: a tier is raised until its widest slot is no wider
+// than fitMaxSlotAspect and lowered until its narrowest is no narrower than
+// fitMinSlotAspect, and the other tiers give or take the difference in proportion. The
+// targets sit inside MinSlotAspect / MaxSlotAspect to leave room for the gutters and the
+// rounding to 5%. A tier whose slots already fit keeps its weighted height, so a layout
+// that fit before is unchanged. The total is always 100.
+func fitTierHeights(tiers [][]int, widths [][]int, weights []float64, pageAspect float64) []int {
+	count := len(tiers)
+	if count == 1 {
+		return []int{100}
+	}
+	h := tierShares(tiers, weights)
+	lower := make([]float64, count)
+	upper := make([]float64, count)
+	for t := range tiers {
+		widest, narrowest := 0, 100
+		for _, wd := range widths[t] {
+			widest, narrowest = max(widest, wd), min(narrowest, wd)
+		}
+		lower[t] = float64(widest) / 100 * pageAspect / fitMaxSlotAspect
+		upper[t] = float64(narrowest) / 100 * pageAspect / fitMinSlotAspect
+	}
+	fixed := make([]bool, count)
+	for range count {
+		changed := false
+		for t := range h {
+			if fixed[t] {
+				continue
+			}
+			if h[t] < lower[t] {
+				h[t], fixed[t], changed = lower[t], true, true
+			} else if h[t] > upper[t] {
+				h[t], fixed[t], changed = upper[t], true, true
+			}
+		}
+		if !changed {
+			break
+		}
+		used, free := 0.0, 0.0
+		for t := range h {
+			if fixed[t] {
+				used += h[t]
+			} else {
+				free += h[t]
+			}
+		}
+		if free <= 0 || used >= 1 {
+			break
+		}
+		for t := range h {
+			if !fixed[t] {
+				h[t] *= (1 - used) / free
+			}
+		}
+	}
+	sum := 0.0
+	for _, v := range h {
+		sum += v
+	}
+	return distributePercent(h, sum, count)
+}
+
+// slotMisfit says how far a layout's slots fall outside MinSlotAspect..MaxSlotAspect on a
+// page of the given ratio: the sum of each misfit on the logarithm, zero when all fit.
+// Tier heights more uneven than MaxLayoutWeightRatio count as a misfit too, since a
+// provided script with such heights is refused.
+func slotMisfit(layout PageLayout, pageAspect float64) float64 {
+	misfit := 0.0
+	for _, id := range layout.PanelIDs() {
+		aspect, ok := layout.SlotAspect(id, pageAspect)
+		if !ok {
+			continue
+		}
+		if aspect > MaxSlotAspect {
+			misfit += math.Log(aspect / MaxSlotAspect)
+		} else if aspect < MinSlotAspect {
+			misfit += math.Log(MinSlotAspect / aspect)
+		}
+	}
+	lo, hi := math.Inf(1), 0.0
+	for _, tier := range layout.Tiers {
+		lo, hi = math.Min(lo, weightOrOne(tier.Height)), math.Max(hi, weightOrOne(tier.Height))
+	}
+	if hi > lo*MaxLayoutWeightRatio {
+		misfit += math.Log(hi / (lo * MaxLayoutWeightRatio))
+	}
+	return misfit
+}
+
+// weightPenalty says how far an arrangement strays from the weights: a heavy panel
+// (fullWidthWeight or more) sharing a tier costs its weight for every other panel in the
+// tier, so the heaviest panel (a climax) is the last to be squeezed and a tier of three
+// costs twice a tier of two; a light panel alone in a full-width tier costs 0.5, and any
+// tier of three 0.5 more (its slots are narrow).
+func weightPenalty(layout PageLayout, panelIDs []string, weights []float64) float64 {
+	index := make(map[string]int, len(panelIDs))
+	for i, id := range panelIDs {
+		index[id] = i
+	}
+	penalty := 0.0
+	for _, tier := range layout.Tiers {
+		if len(tier.Slots) >= 3 {
+			penalty += 0.5
+		}
+		for _, slot := range tier.Slots {
+			heavy := weights[index[slot.PanelID]] >= fullWidthWeight
+			switch {
+			case len(tier.Slots) == 1 && !heavy:
+				penalty += 0.5
+			case len(tier.Slots) > 1 && heavy:
+				penalty += weights[index[slot.PanelID]] * float64(len(tier.Slots)-1)
+			}
+		}
+	}
+	return penalty
+}
+
+// layoutScore ranks candidate layouts: fitting slots first, then following the weights,
+// then fewer tiers.
+type layoutScore struct {
+	misfit  float64
+	penalty float64
+	tiers   int
+}
+
+func (s layoutScore) less(o layoutScore) bool {
+	const epsilon = 1e-9
+	if math.Abs(s.misfit-o.misfit) > epsilon {
+		return s.misfit < o.misfit
+	}
+	if math.Abs(s.penalty-o.penalty) > epsilon {
+		return s.penalty < o.penalty
+	}
+	return s.tiers < o.tiers
+}
+
+// orderedTierings returns every way to cut n panels, in order, into tiers of 1 to maxPer
+// panels, as tiers of panel indices.
+func orderedTierings(n, maxPer int) [][][]int {
+	if n == 0 {
+		return [][][]int{nil}
+	}
+	var out [][][]int
+	for size := 1; size <= maxPer && size <= n; size++ {
+		first := make([]int, size)
+		for i := range first {
+			first[i] = i
+		}
+		for _, rest := range orderedTierings(n-size, maxPer) {
+			tiering := [][]int{first}
+			for _, tier := range rest {
+				shifted := make([]int, len(tier))
+				for i, idx := range tier {
+					shifted[i] = idx + size
+				}
+				tiering = append(tiering, shifted)
+			}
+			out = append(out, tiering)
+		}
+	}
+	return out
 }
 
 // distributePercent rounds the shares to percentages in steps of 5 (1 beyond 20 tiers).
