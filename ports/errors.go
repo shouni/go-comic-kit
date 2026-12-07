@@ -25,17 +25,4 @@ var (
 	// ErrGeneration means the AI call itself, or interpreting its response, failed.
 	// It is often transient and worth retrying.
 	ErrGeneration = errors.New("comic: generation failed")
-
-	// ErrConfigInvalid is a class reserved for a misconfiguration by the assembler (a
-	// defect in Config, not in a request).
-	//
-	// Nothing returns it today. What remains in Config is only the run control that keeps
-	// the kit from breaking, and ApplyDefaults fills all of it (see Config.Validate).
-	// Model names, art direction, aspect ratio and resolution are per-call values, which
-	// each operation rejects with ErrInvalidRequest before running. If required fields
-	// return to Config, have Validate wrap this with %w.
-	//
-	// Deprecated: Nothing returns it and nothing will in v1; a misconfiguration is reported
-	// by workflow.New / NewKit with a plain error. Removed in v2.
-	ErrConfigInvalid = errors.New("comic: config is invalid")
 )

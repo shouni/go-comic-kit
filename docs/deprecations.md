@@ -2,16 +2,20 @@
 
 [← README](../README.md)
 
-v1 keeps every exported name working. The names below are marked `// Deprecated:` and are removed in v2; each has a replacement that already exists in v1, so a consumer can move before v2 ships.
+Names that should go are marked `// Deprecated:` with a replacement that already exists, so a consumer can move first.
 
-| Deprecated | Replacement | Why |
+## Removed in v1.16.0
+
+These were deprecated in v1 and removed in v1.16.0 rather than waiting for v2: each had a drop-in replacement, none of them did anything (an always-nil error, a sentinel nothing returned), and the kit's one consumer had already moved. This is a break within v1; if you still use one, change to the replacement below or stay on v1.15.x.
+
+| Removed | Replacement | Why |
 | --- | --- | --- |
-| `ports.Config.Validate` | Nothing: `ApplyDefaults` is the whole configuration step | It always returns nil. `Config` holds only run control and `ApplyDefaults` fills all of it; per-call values are checked by each operation |
-| `ports.ErrConfigInvalid` | Check the error of `workflow.New` / `NewKit` | Nothing returns it, and nothing will in v1 |
-| `asset.StatePath` | `asset.StateLocation` | The error is always nil |
-| `asset.PanelImagePath` | `asset.PanelImageLocation` | The error is always nil |
-| `asset.DesignSheetPath` | `asset.DesignSheetLocation` | The error is always nil |
-| `asset.CharacterDesignPrefix` | `asset.CharacterDesignLocation` | The error is always nil |
+| `ports.Config.Validate` | Nothing: `ApplyDefaults` is the whole configuration step | It always returned nil. `Config` holds only run control and `ApplyDefaults` fills all of it; per-call values are checked by each operation |
+| `ports.ErrConfigInvalid` | Check the error of `workflow.New` / `NewKit` | Nothing returned it |
+| `asset.StatePath` | `asset.StateLocation` | The error was always nil |
+| `asset.PanelImagePath` | `asset.PanelImageLocation` | The error was always nil |
+| `asset.DesignSheetPath` | `asset.DesignSheetLocation` | The error was always nil |
+| `asset.CharacterDesignPrefix` | `asset.CharacterDesignLocation` | The error was always nil |
 
 `asset.PageImagePath` keeps its error: a page number below 1 is refused.
 
