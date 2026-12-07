@@ -76,6 +76,9 @@ func (r *OutlineRunner) GenerateOutline(ctx context.Context, req ports.OutlineRe
 	if err != nil {
 		return nil, err
 	}
+	if req.PanelCount < 0 {
+		return nil, fmt.Errorf("%w: panel count %d is negative", ports.ErrInvalidRequest, req.PanelCount)
+	}
 
 	data := &ports.OutlinePromptData{
 		InputText:       inputText,
@@ -120,6 +123,7 @@ func (r *OutlineRunner) GenerateOutline(ctx context.Context, req ports.OutlineRe
 		Cast:        cast,
 		Lang:        req.Lang,
 		AspectRatio: aspectRatio,
+		PanelCount:  req.PanelCount,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}

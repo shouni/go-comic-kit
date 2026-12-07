@@ -58,6 +58,7 @@ type chapterScriptResponse struct {
 		Shot         string                 `json:"shot"`
 		Setting      string                 `json:"setting"`
 		VisualAnchor string                 `json:"visual_anchor"`
+		Feature      bool                   `json:"feature"`
 		Characters   []comic.PanelCharacter `json:"characters"`
 		Dialogues    []comic.DialogueLine   `json:"dialogues"`
 	} `json:"panels"`
@@ -86,6 +87,13 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	if opts.MaxPanels > 0 {
 		maxPanels = opts.MaxPanels
 	}
+	panelCount := opts.PanelCount
+	if panelCount == 0 {
+		panelCount = state.PanelCount
+	}
+	if panelCount < 0 || panelCount > maxPanels {
+		return nil, fmt.Errorf("%w: panel count %d is outside 1..%d (the chapter's limit)", ports.ErrInvalidRequest, panelCount, maxPanels)
+	}
 
 	data := &ports.ChapterPromptData{
 		WorkTitle:       state.Title,
@@ -94,6 +102,7 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 		Chapter:         *chapter,
 		CharacterRoster: characterRoster(r.characters, state.Cast),
 		MaxPanels:       maxPanels,
+		PanelCount:      panelCount,
 		Lang:            state.Lang,
 	}
 	finalPrompt, err := r.prompt.BuildChapterScript(state.ScriptMode, data)
@@ -104,19 +113,9 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	if err := requireModel(opts.Model, "chapter script"); err != nil {
 		return nil, err
 	}
-	slog.InfoContext(ctx, "ChapterScriptRunner: calling the Gemini API",
-		"model", opts.Model, "chapter", chapterID)
-	resp, err := r.aiClient.Generate(ctx, opts.Model, finalPrompt, nil, buildJSONGenerateOptions(chapterScriptSchema()))
-	if err != nil {
-		return nil, fmt.Errorf("%w: generate script for chapter %q: %w", ports.ErrGeneration, chapterID, err)
-	}
-
-	parsed, err := parseJSONResponse[chapterScriptResponse](resp.Text)
+	parsed, err := r.generatePanels(ctx, opts.Model, finalPrompt, chapterID, panelCount)
 	if err != nil {
 		return nil, err
-	}
-	if len(parsed.Panels) == 0 {
-		return nil, fmt.Errorf("%w: chapter %q has no panels (the AI response has no panels)", ports.ErrGeneration, chapterID)
 	}
 	if len(parsed.Panels) > maxPanels {
 		slog.WarnContext(ctx, "truncating panels over the limit",
@@ -132,6 +131,7 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 			Shot:         p.Shot,
 			Setting:      p.Setting,
 			VisualAnchor: p.VisualAnchor,
+			Feature:      p.Feature,
 			Characters:   normalizePanelCharacters(ctx, r.characters, state, chapterID, p.Characters),
 			Dialogues:    normalizeDialogues(ctx, r.characters, state, chapterID, p.Dialogues),
 		})
@@ -154,6 +154,43 @@ func (r *ChapterScriptRunner) GenerateChapterScript(ctx context.Context, state *
 	slog.InfoContext(ctx, "ChapterScriptRunner: generated chapter script",
 		"chapter", chapterID, "panels", len(panels))
 	return state, nil
+}
+
+// generatePanels asks the model for the chapter's panels. With a panel count it asks once
+// more when the answer has a different number, then cuts a longer answer to the count and
+// fails on a shorter one: a page planned for six panels with five would be a different page.
+func (r *ChapterScriptRunner) generatePanels(ctx context.Context, model, prompt, chapterID string, panelCount int) (*chapterScriptResponse, error) {
+	attempts := 1
+	if panelCount > 0 {
+		attempts = 2
+	}
+	var parsed *chapterScriptResponse
+	for attempt := 1; attempt <= attempts; attempt++ {
+		slog.InfoContext(ctx, "ChapterScriptRunner: calling the Gemini API",
+			"model", model, "chapter", chapterID, "attempt", attempt)
+		resp, err := r.aiClient.Generate(ctx, model, prompt, nil, buildJSONGenerateOptions(chapterScriptSchema()))
+		if err != nil {
+			return nil, fmt.Errorf("%w: generate script for chapter %q: %w", ports.ErrGeneration, chapterID, err)
+		}
+		got, err := parseJSONResponse[chapterScriptResponse](resp.Text)
+		if err != nil {
+			return nil, err
+		}
+		parsed = &got
+		if len(parsed.Panels) == 0 {
+			return nil, fmt.Errorf("%w: chapter %q has no panels (the AI response has no panels)", ports.ErrGeneration, chapterID)
+		}
+		if panelCount == 0 || len(parsed.Panels) == panelCount {
+			return parsed, nil
+		}
+		slog.WarnContext(ctx, "chapter script has a different number of panels than asked",
+			"chapter", chapterID, "got", len(parsed.Panels), "want", panelCount, "attempt", attempt)
+	}
+	if len(parsed.Panels) < panelCount {
+		return nil, fmt.Errorf("%w: chapter %q has %d panels, want %d", ports.ErrGeneration, chapterID, len(parsed.Panels), panelCount)
+	}
+	parsed.Panels = parsed.Panels[:panelCount]
+	return parsed, nil
 }
 
 // outlineDigest builds the list of the whole outline (for context), marking the target chapter.

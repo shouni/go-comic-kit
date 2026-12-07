@@ -37,6 +37,10 @@ type ChapterPromptData struct {
 	CharacterRoster string
 	// MaxPanels is the panel limit per chapter.
 	MaxPanels int
+	// PanelCount is the exact number of panels to write, or 0 when the model chooses (up to
+	// MaxPanels). The implementation must ask for exactly this many: the kit asks again,
+	// and then fails, when the answer has a different number.
+	PanelCount int
 	// Lang is the language the work's text is written in (MangaState.Lang).
 	Lang string
 }

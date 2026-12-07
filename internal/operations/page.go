@@ -124,7 +124,7 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 	}
 	seed := resolveSeedChain(opts.Seed, prevGeneration, pg.characters, panels[0].Characters)
 
-	pageLayout := layoutForPage(state, pg.weigher, page, panels)
+	pageLayout := layoutForPage(state, pg.weigher, page)
 	set, images, err := pg.buildRequest(ctx, page, panels, existing, opts, aspectRatio, state.Lang, &pageLayout)
 	if err != nil {
 		return nil, err
