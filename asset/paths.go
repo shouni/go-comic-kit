@@ -40,25 +40,11 @@ func StateLocation(baseDir string) string {
 	return remoteio.Join(baseDir, DefaultStateJSON)
 }
 
-// StatePath returns StateLocation(baseDir) and a nil error.
-//
-// Deprecated: The error is always nil; use StateLocation. Removed in v2.
-func StatePath(baseDir string) (string, error) {
-	return StateLocation(baseDir), nil
-}
-
 // PanelImageLocation returns the path of a panel image.
 // The path is stable for a panel ID, so a regeneration overwrites the same location.
 func PanelImageLocation(baseDir, panelID, extension string) string {
 	fileName := panelFilePrefix + SanitizeFileName(panelID) + extension
 	return remoteio.Join(baseDir, path.Join(DefaultImageDir, fileName))
-}
-
-// PanelImagePath returns PanelImageLocation(baseDir, panelID, extension) and a nil error.
-//
-// Deprecated: The error is always nil; use PanelImageLocation. Removed in v2.
-func PanelImagePath(baseDir, panelID, extension string) (string, error) {
-	return PanelImageLocation(baseDir, panelID, extension), nil
 }
 
 // PageImagePath returns the path of a page image (images/comic_page_{page}{extension}).
@@ -79,14 +65,6 @@ func PageImagePath(baseDir string, page int, extension string) (string, error) {
 func DesignSheetLocation(baseDir string, characterIDs []string, jobID, extension string) string {
 	relative := path.Join(CharacterDesignDir, DesignFileTag(characterIDs), SanitizeFileName(jobID)+extension)
 	return remoteio.Join(baseDir, relative)
-}
-
-// DesignSheetPath returns DesignSheetLocation(baseDir, characterIDs, jobID, extension)
-// and a nil error.
-//
-// Deprecated: The error is always nil; use DesignSheetLocation. Removed in v2.
-func DesignSheetPath(baseDir string, characterIDs []string, jobID, extension string) (string, error) {
-	return DesignSheetLocation(baseDir, characterIDs, jobID, extension), nil
 }
 
 // DesignSheetJobID extracts the generation job ID from an object URI under
@@ -118,13 +96,6 @@ func DesignSheetJobID(prefix, uri string) (string, bool) {
 // the generation history.
 func CharacterDesignLocation(baseDir, characterID string) string {
 	return remoteio.Join(baseDir, path.Join(CharacterDesignDir, SanitizeFileName(characterID))) + "/"
-}
-
-// CharacterDesignPrefix returns CharacterDesignLocation(baseDir, characterID) and a nil error.
-//
-// Deprecated: The error is always nil; use CharacterDesignLocation. Removed in v2.
-func CharacterDesignPrefix(baseDir, characterID string) (string, error) {
-	return CharacterDesignLocation(baseDir, characterID), nil
 }
 
 // maxDesignFileTagBytes is the maximum byte length of the character tag embedded in a

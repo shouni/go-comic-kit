@@ -52,7 +52,6 @@ Each operation's errors are wrapped with sentinel errors, so a consumer can deci
 | `ports.ErrNotFound` | The given chapter, panel or page is not in the state | 404 |
 | `ports.ErrInvalidRequest` | A required field is missing, the image to edit has not been generated, the model name is empty, an unsupported ratio or resolution, a shot list with a blank or repeated cut ID, a provided script over the layout limits or with a blank or repeated panel ID, a page or chapter script asked of a keyframe state, a chapter script asked of a provided script, and so on | 400 |
 | `ports.ErrGeneration` | The AI call or interpreting its response failed, or saving the generated image failed | 502 (worth retrying) |
-| `ports.ErrConfigInvalid` | Deprecated: nothing returns it (`Config` has no required fields), and v2 removes it ([Deprecations](deprecations.md)) | Construction time only. If it ever returns, it comes out of `workflow.New`, so fail at startup |
 
 A failure to build an image's save path (an invalid `OutputDir`, page number and so on) is caused by the arguments and a retry will not fix it, so it is classified as `ErrInvalidRequest`. A failure of the save itself is often transient, so it is `ErrGeneration`.
 

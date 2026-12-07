@@ -12,7 +12,7 @@ The `asset` package is the **only decider** of where generated artifacts are sav
 | `asset.DesignSheetLocation(baseDir, characterIDs, jobID, ext)` | A design sheet (`character/{tag}/{jobID}{ext}`) |
 | `asset.CharacterDesignLocation(baseDir, characterID)` | The directory of one character's sheets (used for history listings) |
 
-`DesignSheetLocation` takes a set of character IDs (several for a combined sheet), while `CharacterDesignLocation` takes a **single character ID**. The older `StatePath` / `PanelImagePath` / `DesignSheetPath` / `CharacterDesignPrefix` return the same paths with an always-nil error and are deprecated ([Deprecations](deprecations.md)).
+`DesignSheetLocation` takes a set of character IDs (several for a combined sheet), while `CharacterDesignLocation` takes a **single character ID**. The older `StatePath` / `PanelImagePath` / `DesignSheetPath` / `CharacterDesignPrefix`, which returned the same paths with an always-nil error, were removed in v1.16.0 ([Deprecations](deprecations.md)).
 
 For the three functions that take an extension (`ext`), always pass **a value decided from the generated MIME type** (`imagePorts.ExtensionByMIMEType(resp.MimeType)`). Save paths stay in URLs and history, so an extension that contradicts the contents cannot be fixed later.
 

@@ -145,7 +145,7 @@ ops, err := kit.Operations(currentRoster)
 | [Configuration and DI (Config / DI)](docs/configuration.md) | `ports.Config`, prompt DI, the dependencies in `workflow.Args` |
 | [Operation set (Operations)](docs/operations.md) | The operations (including shot list import) and batch generation, per-call overrides, error classification |
 | [Artifact placement (asset)](docs/assets.md) | Save path conventions and file name generation |
-| [Deprecations](docs/deprecations.md) | Names deprecated in v1, their replacements, and what v2 removes |
+| [Deprecations](docs/deprecations.md) | Names deprecated or removed in v1, their replacements, and what v2 changes |
 
 ---
 
