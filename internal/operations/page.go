@@ -118,11 +118,8 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 	}
 
 	existing := state.PageArtifactByNumber(page)
-	var prevGeneration *comic.GenerationRecord
-	if existing != nil {
-		prevGeneration = existing.Generation
-	}
-	seed := resolveSeedChain(opts.Seed, prevGeneration, pg.characters, panels[0].Characters)
+	// Only a seed the caller asked for is sent (see "Seeds are sent only when asked for" in CLAUDE.md).
+	seed := opts.Seed
 
 	pageLayout := layoutForPage(state, pg.weigher, page)
 	set, images, err := pg.buildRequest(ctx, page, panels, existing, opts, aspectRatio, state.Lang, &pageLayout)

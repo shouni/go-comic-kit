@@ -229,9 +229,9 @@ type DesignSheetRequest struct {
 	// repeated generations for the same character are kept as history instead of
 	// overwriting one another. An empty string is not allowed.
 	JobID string
-	// Seed is the generation seed. When nil, the generator draws one and records it in
-	// DesignSheetRef.UsedSeed (passing that value again reproduces the same sheet).
-	// It is the same representation as the Seed of GenerateOptions / BatchOptions.
+	// Seed is the generation seed. When nil, no seed is sent and the model picks its own
+	// (DesignSheetRef.UsedSeed is then 0). Some models refuse seeds, so pass one only when
+	// the model accepts it. It is the same representation as the Seed of GenerateOptions / BatchOptions.
 	Seed *int64
 	// OutputDir is the base directory (local or gs://) where sheet images are saved.
 	// Characters are shared assets independent of any job (work), so it is usually the
@@ -275,12 +275,10 @@ type DesignSheetGenerator interface {
 
 // GenerateOptions are the options shared by the panel and page generation operations.
 type GenerateOptions struct {
-	// Seed is the generation seed. Specifying it re-rolls.
-	//
-	// When nil, it is resolved in the order "previous GenerationRecord.UsedSeed → the
-	// lead character's Seed → newly drawn". With a previous value, this is "regenerate
-	// under the same conditions"; otherwise the drawn value is recorded in
-	// GenerationRecord.UsedSeed, so later runs can reproduce it.
+	// Seed is the generation seed, sent only when specified (the value is recorded in
+	// GenerationRecord.UsedSeed). When nil, no seed is sent and the model picks its own:
+	// neither the previous UsedSeed nor the characters' registered Seed is sent for the
+	// caller, because some models refuse seeds (gemini-nano-banana-3 answers 400).
 	Seed *int64
 	// PromptOverride replaces the automatically built prompt (empty means build it automatically).
 	PromptOverride string
@@ -346,9 +344,8 @@ type PageImageComposer interface {
 // which target a single item, mean nothing in a batch (the same edit instruction applied
 // to every target is pointless).
 type BatchOptions struct {
-	// Seed is the generation seed applied to every target. When nil, each target follows
-	// the same resolution rule as a nil GenerateOptions.Seed
-	// (previous value → lead character → newly drawn).
+	// Seed is the generation seed applied to every target. When nil, no seed is sent,
+	// as with a nil GenerateOptions.Seed.
 	Seed *int64
 	// Model is the image generation model for this batch (required).
 	Model string
