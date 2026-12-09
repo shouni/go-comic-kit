@@ -124,9 +124,9 @@ func TestComposePageBuildsLayoutAndReferences(t *testing.T) {
 		t.Errorf("AspectRatio/ImageSize = %q/%q, want 3:4/2K", gen.lastReq.AspectRatio, gen.lastReq.ImageSize)
 	}
 
-	// The lead character's Seed in the first panel is used as the default
-	if gen.lastReq.Seed == nil || *gen.lastReq.Seed != 10001 {
-		t.Errorf("Seed = %v, want primary character seed 10001", gen.lastReq.Seed)
+	// A character's registered Seed is not sent: only a seed the caller asked for is.
+	if gen.lastReq.Seed != nil {
+		t.Errorf("Seed = %v, want nil (the character's seed is not sent)", *gen.lastReq.Seed)
 	}
 
 	// The PageArtifact record
@@ -142,7 +142,7 @@ func TestComposePageBuildsLayoutAndReferences(t *testing.T) {
 	}
 }
 
-func TestComposePageUpsertsArtifactAndReusesSeed(t *testing.T) {
+func TestComposePageUpsertsArtifactWithoutReusingSeed(t *testing.T) {
 	t.Parallel()
 	r, gen, _ := newPageRunner(t, &fakePagePrompt{})
 	state := pageTestState()
@@ -155,9 +155,9 @@ func TestComposePageUpsertsArtifactAndReusesSeed(t *testing.T) {
 		t.Fatalf("ComposePage failed: %v", err)
 	}
 
-	// Reuse the previous UsedSeed
-	if gen.lastReq.Seed == nil || *gen.lastReq.Seed != 777 {
-		t.Errorf("Seed = %v, want previous 777", gen.lastReq.Seed)
+	// The previous UsedSeed is not sent again (a model that refuses seeds would fail the redraw).
+	if gen.lastReq.Seed != nil {
+		t.Errorf("Seed = %v, want nil (the previous UsedSeed is not sent)", *gen.lastReq.Seed)
 	}
 	// upsert (no duplicate entries)
 	if len(state.Pages) != 1 {

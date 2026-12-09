@@ -129,9 +129,9 @@ func TestGeneratePanelBuildsMultiSubjectRequest(t *testing.T) {
 		t.Errorf("AspectRatio/ImageSize = %q/%q, want defaults 3:4/1K", gen.lastReq.AspectRatio, gen.lastReq.ImageSize)
 	}
 
-	// The lead character's Seed is used as the default
-	if gen.lastReq.Seed == nil || *gen.lastReq.Seed != 10001 {
-		t.Errorf("Seed = %v, want primary character seed 10001", gen.lastReq.Seed)
+	// A character's registered Seed is not sent: only a seed the caller asked for is.
+	if gen.lastReq.Seed != nil {
+		t.Errorf("Seed = %v, want nil (the character's seed is not sent)", *gen.lastReq.Seed)
 	}
 
 	// The GenerationRecord record
@@ -147,7 +147,9 @@ func TestGeneratePanelBuildsMultiSubjectRequest(t *testing.T) {
 	}
 }
 
-func TestGeneratePanelReusesPreviousSeed(t *testing.T) {
+// The previous UsedSeed is not sent again: a model that refuses seeds would fail every
+// regeneration of a panel drawn while seeds were still sent (2026-12-09).
+func TestGeneratePanelDoesNotReusePreviousSeed(t *testing.T) {
 	t.Parallel()
 	r, gen, _ := newPanelRunner(t, &fakePanelPrompt{})
 	state := panelTestState()
@@ -156,8 +158,8 @@ func TestGeneratePanelReusesPreviousSeed(t *testing.T) {
 	if _, err := r.GeneratePanel(context.Background(), state, "ch01-p01", ports.GenerateOptions{Model: "panel-model"}); err != nil {
 		t.Fatalf("GeneratePanel failed: %v", err)
 	}
-	if gen.lastReq.Seed == nil || *gen.lastReq.Seed != 777 {
-		t.Errorf("Seed = %v, want previous UsedSeed 777", gen.lastReq.Seed)
+	if gen.lastReq.Seed != nil {
+		t.Errorf("Seed = %v, want nil (the previous UsedSeed is not sent)", *gen.lastReq.Seed)
 	}
 }
 
@@ -291,11 +293,9 @@ func TestGeneratePanelSceneryPanelWithoutCharacters(t *testing.T) {
 	if len(gen.lastReq.Images) != 0 {
 		t.Errorf("Images = %+v, want no references for scenery panel", gen.lastReq.Images)
 	}
-	// There is no character-derived seed, but a seed is always sent so the record can
-	// reproduce it (resolveSeedChain's final draw; a UsedSeed recorded as 0 makes
-	// regeneration produce something else).
-	if gen.lastReq.Seed == nil {
-		t.Error("Seed = nil, want a freshly drawn seed so the panel can be reproduced")
+	// No seed is drawn for the caller: the model picks its own.
+	if gen.lastReq.Seed != nil {
+		t.Errorf("Seed = %v, want nil", *gen.lastReq.Seed)
 	}
 }
 

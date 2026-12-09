@@ -432,3 +432,22 @@ func TestGenerateDesignSheetPrefersAspectMatchedReference(t *testing.T) {
 		t.Errorf("ReferenceURL = %q, want the 3:4 reference", got)
 	}
 }
+
+// Without an explicit seed the design sheet is sent with none: the kit no longer draws one,
+// because a model that refuses seeds (gemini-nano-banana-3) failed every sheet (2026-12-09).
+func TestGenerateDesignSheetSendsNoSeedUnlessAsked(t *testing.T) {
+	t.Parallel()
+	dr, genMock, _, _ := newTestRunner(t)
+
+	if _, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
+		CharacterIDs: []string{"tsumugi"},
+		JobID:        "job-1",
+		Model:        "design-model",
+		OutputDir:    "gs://bucket/out",
+	}); err != nil {
+		t.Fatalf("GenerateDesignSheet failed: %v", err)
+	}
+	if genMock.lastReq.Seed != nil {
+		t.Errorf("Seed = %v, want nil", *genMock.lastReq.Seed)
+	}
+}

@@ -102,7 +102,8 @@ func (pr *PanelImageRunner) renderPanel(ctx context.Context, state *comic.MangaS
 		return nil, err
 	}
 
-	seed := resolveSeedChain(opts.Seed, panel.Generation, pr.characters, panel.Characters)
+	// Only a seed the caller asked for is sent (see "Seeds are sent only when asked for" in CLAUDE.md).
+	seed := opts.Seed
 
 	set, images, err := pr.buildRequest(ctx, state, panel, opts, aspectRatio)
 	if err != nil {

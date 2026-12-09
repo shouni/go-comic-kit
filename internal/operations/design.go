@@ -102,7 +102,7 @@ func (dr *DesignSheetRunner) GenerateDesignSheet(ctx context.Context, state *com
 		NegativePrompt: negativePrompt,
 		AspectRatio:    aspectRatio,
 		ImageSize:      imageSize,
-		Seed:           designSeed(req.Seed),
+		Seed:           req.Seed,
 		Images:         imageURIs,
 		CacheControl:   dr.cacheControl,
 		PathFor: func(mimeType string) (string, error) {
@@ -131,14 +131,6 @@ func (dr *DesignSheetRunner) GenerateDesignSheet(ctx context.Context, state *com
 	state.UpdatedAt = now
 
 	return state, nil
-}
-
-// designSeed draws a new seed when none is specified (nil).
-func designSeed(v *int64) *int64 {
-	if v == nil {
-		return newSeed()
-	}
-	return v
 }
 
 // collectCharacterURIs gathers the character information and returns the image URI

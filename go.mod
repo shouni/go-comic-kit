@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/google/go-cmp v0.7.0
-	github.com/shouni/genai-kit v1.10.0
+	github.com/shouni/genai-kit v1.11.0
 	github.com/shouni/go-character-kit v1.6.1
 	github.com/shouni/go-remote-io v1.14.0
 	golang.org/x/image v0.48.0

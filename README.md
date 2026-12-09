@@ -31,7 +31,7 @@ It keeps every piece of state of one work in a single state document (`MangaStat
 
 * **🧬 3-Factor Consistency Control**
   Character consistency is controlled by three factors: the **seed** (the foundation), **reference assets** (appearance) and **VisualCues / verbal instructions** (details). The generation conditions are persisted in the state as a `GenerationRecord`.
-  **The seed is always recorded.** Even when none is specified, a definite value is always sent, resolved in the order "previous value → the lead character's seed → newly drawn", so re-reading `UsedSeed` reproduces the same picture at any time (if no seed is sent, the value the API picks is never returned and the result cannot be reproduced).
+  **A seed is sent only when you specify one.** Some image models refuse seeds, so the kit never adds one for you; without a seed the model picks its own, which is never returned, and `UsedSeed` is recorded as 0. Pass a seed to a model that accepts it when you need to reproduce a picture.
 
 * **📐 Structured output (constrained decoding)**
   Script generation uses `ResponseJSONSchema` (plain JSON Schema) so the model output is **constrained to the schema at the grammar level**. Broken JSON is prevented at the source instead of repaired afterwards, and enum constraints keep invalid values out of `prominence` and `kind`.
