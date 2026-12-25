@@ -6,7 +6,7 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/shouni/genai-kit v1.12.1
 	github.com/shouni/go-character-kit v1.6.1
-	github.com/shouni/go-remote-io v1.15.1
+	github.com/shouni/go-remote-io v1.15.2
 	golang.org/x/image v0.49.0
 	golang.org/x/sync v0.25.0
 )
