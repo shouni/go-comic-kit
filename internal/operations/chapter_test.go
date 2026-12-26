@@ -52,7 +52,7 @@ func newChapterRunner(t *testing.T, ai *fakeContentGenerator) (*ChapterScriptRun
 	t.Helper()
 	p := &fakeScriptPrompt{}
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
 		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/m.png", VisualCues: []string{"purple hair"}},
 	})
 	if err != nil {

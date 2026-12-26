@@ -48,13 +48,12 @@ func newChapterRunnerWithCast(t *testing.T, ai *fakeContentGenerator, ids ...str
 	t.Helper()
 	p := &fakeScriptPrompt{}
 	cast := make([]comic.Character, 0, len(ids))
-	for i, id := range ids {
+	for _, id := range ids {
 		cast = append(cast, comic.Character{
 			ID:           id,
 			Name:         id,
 			ReferenceURL: "gs://b/" + id + ".png",
 			VisualCues:   []string{id + " hair"},
-			IsDefault:    i == 0,
 		})
 	}
 	cm, err := characterkit.NewCharacters(cast)

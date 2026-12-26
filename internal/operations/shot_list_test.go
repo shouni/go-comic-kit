@@ -14,7 +14,7 @@ import (
 func newShotListRunner(t *testing.T) *ShotListRunner {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"cue"}, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"cue"}},
 		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"cue"}},
 		{ID: "tsumugi", Name: "つむぎ", ReferenceURL: "gs://b/tsumugi.png", VisualCues: []string{"cue"}},
 		{ID: "ritsu", Name: "りつ", ReferenceURL: "gs://b/ritsu.png", VisualCues: []string{"cue"}},
