@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -271,6 +272,28 @@ func TestGenerateDesignSheetSingleViewLayout(t *testing.T) {
 	}
 	if genMock.lastReq.AspectRatio != "9:16" {
 		t.Errorf("AspectRatio = %q, want 9:16", genMock.lastReq.AspectRatio)
+	}
+}
+
+// The expressions are the prompt implementation's to read: the kit hands them over as they are.
+func TestGenerateDesignSheetPassesExpressions(t *testing.T) {
+	t.Parallel()
+
+	for _, want := range [][]string{nil, {"tired", "relieved, a soft smile"}} {
+		dr, _, _, designPrompt := newTestRunner(t)
+		if _, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
+			CharacterIDs: []string{"nagi"},
+			JobID:        "job-6",
+			Model:        "design-model",
+			OutputDir:    "gs://bucket/out",
+			Layout:       "expressions",
+			Expressions:  want,
+		}); err != nil {
+			t.Fatalf("GenerateDesignSheet failed: %v", err)
+		}
+		if !slices.Equal(designPrompt.data.Expressions, want) {
+			t.Errorf("Expressions = %v, want %v", designPrompt.data.Expressions, want)
+		}
 	}
 }
 

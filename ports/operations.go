@@ -250,6 +250,10 @@ type DesignSheetRequest struct {
 	// Layout set to DesignLayoutSingleView produces a single pose (for reference anchors);
 	// an empty string produces a three-view turnaround.
 	Layout string
+	// Expressions describe the faces an expression sheet should show, one portrait each, in
+	// order. Empty leaves the choice to the prompt implementation. The kit does not interpret
+	// them and passes them through to DesignSheetPromptData.Expressions.
+	Expressions []string
 	// Override is a one-off override applied only when a single character is specified.
 	Override DesignOverride
 	// Model is the image generation model that draws the sheet (required).
