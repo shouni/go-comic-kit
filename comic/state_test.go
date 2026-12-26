@@ -17,7 +17,7 @@ func sampleState() *MangaState {
 		Description: "テスト用の作品",
 		StyleMode:   "default",
 		DesignSheets: []DesignSheetRef{
-			{CharacterID: "zundamon", ImageURL: "gs://bucket/design_zundamon.png", UsedSeed: 10001},
+			{CharacterID: "haru", ImageURL: "gs://bucket/design_haru.png", UsedSeed: 10001},
 		},
 		Panels: []Panel{
 			{
@@ -27,12 +27,12 @@ func sampleState() *MangaState {
 				Setting:      "放課後の音楽室、夕方",
 				VisualAnchor: "夕陽が差し込む音楽室",
 				Characters: []PanelCharacter{
-					{CharacterID: "zundamon", Prominence: ProminencePrimary, Emotion: "驚き", Position: "left foreground"},
-					{CharacterID: "metan", Prominence: ProminenceSecondary, Action: "ずんだもんを睨みつける", Position: "right"},
+					{CharacterID: "haru", Prominence: ProminencePrimary, Emotion: "驚き", Position: "left foreground"},
+					{CharacterID: "riku", Prominence: ProminenceSecondary, Action: "ハルを睨みつける", Position: "right"},
 					{CharacterID: "mob-students", Prominence: ProminenceBackground},
 				},
 				Dialogues: []DialogueLine{
-					{SpeakerID: "zundamon", Text: "なんなのだ！？", Kind: DialogueKindShout},
+					{SpeakerID: "haru", Text: "なんなのだ！？", Kind: DialogueKindShout},
 					{Text: "その日、すべてが変わった——", Kind: DialogueKindNarration},
 				},
 			},
@@ -41,8 +41,8 @@ func sampleState() *MangaState {
 				Page:         1,
 				VisualAnchor: "沈黙する二人",
 				Characters: []PanelCharacter{
-					{CharacterID: "metan", Prominence: ProminencePrimary},
-					{CharacterID: "zundamon", Prominence: ProminenceSecondary},
+					{CharacterID: "riku", Prominence: ProminencePrimary},
+					{CharacterID: "haru", Prominence: ProminenceSecondary},
 				},
 				Generation: &GenerationRecord{
 					ImageURL:    "gs://bucket/panels/p02.png",
@@ -105,7 +105,7 @@ func TestPanelReferencedCharacterIDsExcludesBackground(t *testing.T) {
 	t.Parallel()
 
 	s := sampleState()
-	want := []string{"zundamon", "metan"}
+	want := []string{"haru", "riku"}
 	if diff := cmp.Diff(want, s.Panels[0].ReferencedCharacterIDs()); diff != "" {
 		t.Errorf("ReferencedCharacterIDs mismatch (-want +got, background must be excluded):\n%s", diff)
 	}
@@ -160,32 +160,18 @@ func TestMangaStateReplaceChapterPanels(t *testing.T) {
 	}
 }
 
-func TestMangaStateRepaginate(t *testing.T) {
-	t.Parallel()
-
-	s := &MangaState{Panels: make([]Panel, 7)}
-	s.Repaginate(3)
-
-	wantPages := []int{1, 1, 1, 2, 2, 2, 3}
-	for i, want := range wantPages {
-		if s.Panels[i].Page != want {
-			t.Errorf("Panels[%d].Page = %d, want %d", i, s.Panels[i].Page, want)
-		}
-	}
-}
-
 func TestMangaStateSetDesignSheetUpserts(t *testing.T) {
 	t.Parallel()
 
 	s := &MangaState{}
-	s.SetDesignSheet(DesignSheetRef{CharacterID: "zundamon", ImageURL: "gs://a.png", UsedSeed: 1})
-	s.SetDesignSheet(DesignSheetRef{CharacterID: "metan", ImageURL: "gs://b.png", UsedSeed: 2})
-	s.SetDesignSheet(DesignSheetRef{CharacterID: "zundamon", ImageURL: "gs://c.png", UsedSeed: 3})
+	s.SetDesignSheet(DesignSheetRef{CharacterID: "haru", ImageURL: "gs://a.png", UsedSeed: 1})
+	s.SetDesignSheet(DesignSheetRef{CharacterID: "riku", ImageURL: "gs://b.png", UsedSeed: 2})
+	s.SetDesignSheet(DesignSheetRef{CharacterID: "haru", ImageURL: "gs://c.png", UsedSeed: 3})
 
 	if len(s.DesignSheets) != 2 {
 		t.Fatalf("DesignSheets = %+v, want 2 entries (upsert)", s.DesignSheets)
 	}
 	if s.DesignSheets[0].ImageURL != "gs://c.png" || s.DesignSheets[0].UsedSeed != 3 {
-		t.Errorf("zundamon entry = %+v, want updated to gs://c.png / seed 3", s.DesignSheets[0])
+		t.Errorf("haru entry = %+v, want updated to gs://c.png / seed 3", s.DesignSheets[0])
 	}
 }

@@ -42,8 +42,8 @@ func panelTestState() *comic.MangaState {
 				Setting:      "放課後の音楽室",
 				VisualAnchor: "sunset light through windows, dynamic angle",
 				Characters: []comic.PanelCharacter{
-					{CharacterID: "zundamon", Prominence: comic.ProminencePrimary, Emotion: "驚き", Action: "めたんを指差す", Position: "left foreground"},
-					{CharacterID: "metan", Prominence: comic.ProminenceSecondary, Emotion: "冷静", Position: "right"},
+					{CharacterID: "haru", Prominence: comic.ProminencePrimary, Emotion: "驚き", Action: "リクを指差す", Position: "left foreground"},
+					{CharacterID: "riku", Prominence: comic.ProminenceSecondary, Emotion: "冷静", Position: "right"},
 					{CharacterID: "students", Prominence: comic.ProminenceBackground, Action: "ざわめく"},
 				},
 			},
@@ -53,19 +53,19 @@ func panelTestState() *comic.MangaState {
 
 func newPanelRunner(t *testing.T, prompt ports.PanelPrompt) (*PanelImageRunner, *mockImageGenerator, *mockWriter) {
 	t.Helper()
-	zundaSeed := int64(10001)
+	haruSeed := int64(10001)
 	cm, err := characterkit.NewCharacters([]comic.Character{
 		{
-			ID:           "zundamon",
-			Name:         "ずんだもん",
-			ReferenceURL: "gs://b/zunda.png",
+			ID:           "haru",
+			Name:         "ハル",
+			ReferenceURL: "gs://b/haru.png",
 			ReferenceURLs: map[string]string{
-				"3:4": "gs://b/zunda-3x4.png",
+				"3:4": "gs://b/haru-3x4.png",
 			},
-			VisualCues: []string{"green hair"},
-			Seed:       &zundaSeed,
+			VisualCues: []string{"light brown hair"},
+			Seed:       &haruSeed,
 		},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/riku.png", VisualCues: []string{"black hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -99,7 +99,7 @@ func TestGeneratePanelBuildsMultiSubjectRequest(t *testing.T) {
 		t.Fatalf("Images = %+v, want 2 references", gen.lastReq.Images)
 	}
 	// The aspect-matched reference image is preferred
-	if gen.lastReq.Images[0] != "gs://b/zunda-3x4.png" {
+	if gen.lastReq.Images[0] != "gs://b/haru-3x4.png" {
 		t.Errorf("Images[0] = %q, want aspect-specific reference", gen.lastReq.Images[0])
 	}
 	// Resolving references (gs:// as is, http(s) fetched) is the workflow layer's job, so
@@ -112,8 +112,8 @@ func TestGeneratePanelBuildsMultiSubjectRequest(t *testing.T) {
 		t.Fatal("PanelPrompt was not called")
 	}
 	// Unless the reference numbers match the attachment order, the model draws from someone else's reference image.
-	if len(d.SubjectIDs) != 2 || d.SubjectIDs[0] != "zundamon" || d.SubjectIDs[1] != "metan" {
-		t.Errorf("SubjectIDs = %v, want [zundamon metan] (attachment order)", d.SubjectIDs)
+	if len(d.SubjectIDs) != 2 || d.SubjectIDs[0] != "haru" || d.SubjectIDs[1] != "riku" {
+		t.Errorf("SubjectIDs = %v, want [haru riku] (attachment order)", d.SubjectIDs)
 	}
 	if d.Panel.ID != "ch01-p01" || d.Panel.Setting != "放課後の音楽室" ||
 		!strings.Contains(d.Panel.VisualAnchor, "sunset light through windows") {
@@ -184,7 +184,7 @@ func TestGeneratePanelEditMode(t *testing.T) {
 	state.Panels[0].Generation = &comic.GenerationRecord{ImageURL: "gs://bucket/out/images/panel_ch01-p01.png", UsedSeed: 777}
 
 	_, err := r.GeneratePanel(context.Background(), state, "ch01-p01", ports.GenerateOptions{
-		EditPrompt: "ずんだもんの表情を笑顔に変える",
+		EditPrompt: "ハルの表情を笑顔に変える",
 		OutputDir:  "gs://bucket/out", Model: "panel-model"})
 	if err != nil {
 		t.Fatalf("GeneratePanel(edit) failed: %v", err)

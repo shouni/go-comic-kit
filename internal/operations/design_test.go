@@ -52,16 +52,16 @@ func newTestRunner(t *testing.T) (*DesignSheetRunner, *mockDesignGenerator, *moc
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
 		{
-			ID:           "tsumugi",
-			Name:         "Tsumugi",
-			ReferenceURL: "gs://bucket/tsumugi.png",
+			ID:           "nagi",
+			Name:         "Nagi",
+			ReferenceURL: "gs://bucket/nagi.png",
 			VisualCues:   []string{"orange hair", "yellow cardigan"},
 		},
 		{
-			ID:           "metan",
-			Name:         "Metan",
-			ReferenceURL: "gs://bucket/metan.png",
-			VisualCues:   []string{"purple hair"},
+			ID:           "riku",
+			Name:         "Riku",
+			ReferenceURL: "gs://bucket/riku.png",
+			VisualCues:   []string{"black hair"},
 		},
 	})
 	if err != nil {
@@ -86,7 +86,7 @@ func TestGenerateDesignSheetCreatesStateAndRecordsRef(t *testing.T) {
 	dr, genMock, writer, designPrompt := newTestRunner(t)
 
 	state, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-1",
 		Model:        "design-model",
 		Seed:         new(int64(42)),
@@ -106,11 +106,11 @@ func TestGenerateDesignSheetCreatesStateAndRecordsRef(t *testing.T) {
 		t.Fatalf("DesignSheets = %+v, want 1 entry", state.DesignSheets)
 	}
 	ref := state.DesignSheets[0]
-	if ref.CharacterID != "tsumugi" || ref.UsedSeed != 123 || ref.ImageURL != writer.lastPath {
-		t.Errorf("DesignSheetRef = %+v, want tsumugi / seed 123 / path %q", ref, writer.lastPath)
+	if ref.CharacterID != "nagi" || ref.UsedSeed != 123 || ref.ImageURL != writer.lastPath {
+		t.Errorf("DesignSheetRef = %+v, want nagi / seed 123 / path %q", ref, writer.lastPath)
 	}
-	if !strings.Contains(writer.lastPath, "character/tsumugi/job-1.png") {
-		t.Errorf("saved path = %q, want it under character/tsumugi/job-1.png", writer.lastPath)
+	if !strings.Contains(writer.lastPath, "character/nagi/job-1.png") {
+		t.Errorf("saved path = %q, want it under character/nagi/job-1.png", writer.lastPath)
 	}
 	if state.CreatedAt.IsZero() || state.UpdatedAt.IsZero() {
 		t.Error("CreatedAt/UpdatedAt must be set")
@@ -138,7 +138,7 @@ func TestGenerateDesignSheetCreatesStateAndRecordsRef(t *testing.T) {
 		t.Errorf("Seed = %v, want 42", genMock.lastReq.Seed)
 	}
 	// Resolving references is the workflow layer's job, so only the source URLs are passed here.
-	if len(genMock.lastReq.Images) != 1 || genMock.lastReq.Images[0] != "gs://bucket/tsumugi.png" {
+	if len(genMock.lastReq.Images) != 1 || genMock.lastReq.Images[0] != "gs://bucket/nagi.png" {
 		t.Errorf("Images = %+v, want the character reference URL", genMock.lastReq.Images)
 	}
 }
@@ -149,11 +149,11 @@ func TestGenerateDesignSheetUpsertsExistingRef(t *testing.T) {
 
 	state := &comic.MangaState{
 		Version:      comic.StateSchemaVersion,
-		DesignSheets: []comic.DesignSheetRef{{CharacterID: "tsumugi", ImageURL: "gs://old.png", UsedSeed: 1}},
+		DesignSheets: []comic.DesignSheetRef{{CharacterID: "nagi", ImageURL: "gs://old.png", UsedSeed: 1}},
 	}
 
 	state, err := dr.GenerateDesignSheet(context.Background(), state, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-2",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",
@@ -175,7 +175,7 @@ func TestGenerateDesignSheetMultiCharacterFusion(t *testing.T) {
 	dr, genMock, _, designPrompt := newTestRunner(t)
 
 	state, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi", "metan"},
+		CharacterIDs: []string{"nagi", "riku"},
 		JobID:        "job-3",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",
@@ -201,11 +201,11 @@ func TestGenerateDesignSheetAppliesOverrideForSingleCharacter(t *testing.T) {
 	dr, genMock, _, designPrompt := newTestRunner(t)
 
 	override := ports.DesignOverride{
-		ReferenceURL: "gs://bucket/tsumugi-draft.png",
+		ReferenceURL: "gs://bucket/nagi-draft.png",
 		VisualCues:   []string{"temporary test outfit"},
 	}
 	_, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-4",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",
@@ -233,7 +233,7 @@ func TestGenerateDesignSheetIgnoresOverrideForMultipleCharacters(t *testing.T) {
 
 	override := ports.DesignOverride{ReferenceURL: "gs://bucket/should-be-ignored.png"}
 	_, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi", "metan"},
+		CharacterIDs: []string{"nagi", "riku"},
 		JobID:        "job-5",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",
@@ -255,7 +255,7 @@ func TestGenerateDesignSheetSingleViewLayout(t *testing.T) {
 	dr, genMock, _, designPrompt := newTestRunner(t)
 
 	_, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-6",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",
@@ -274,31 +274,12 @@ func TestGenerateDesignSheetSingleViewLayout(t *testing.T) {
 	}
 }
 
-func TestGenerateDesignSheetAppliesModelOverride(t *testing.T) {
-	t.Parallel()
-	dr, genMock, _, _ := newTestRunner(t)
-
-	_, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
-		JobID:        "job-model",
-		OutputDir:    "gs://bucket/out",
-		Model:        "gemini-override-model",
-	})
-	if err != nil {
-		t.Fatalf("GenerateDesignSheet failed: %v", err)
-	}
-
-	if genMock.lastReq.Model != "gemini-override-model" {
-		t.Errorf("Model = %q, want overridden model", genMock.lastReq.Model)
-	}
-}
-
 func TestGenerateDesignSheetUsesRequestedModel(t *testing.T) {
 	t.Parallel()
 	dr, genMock, _, _ := newTestRunner(t)
 
 	_, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-model-default",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",
@@ -332,8 +313,8 @@ func TestGenerateDesignSheetUnknownCharacterFails(t *testing.T) {
 func TestGenerateDesignSheetDrawsACharacterWithoutReferenceFromHerDescription(t *testing.T) {
 	t.Parallel()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "metan", Name: "Metan", ReferenceURL: "gs://bucket/metan.png", VisualCues: []string{"purple hair"}},
-		{ID: "akari", Name: "Akari", VisualCues: []string{"silver hair", "navy jacket"}},
+		{ID: "riku", Name: "Riku", ReferenceURL: "gs://bucket/riku.png", VisualCues: []string{"black hair"}},
+		{ID: "mio", Name: "Mio", VisualCues: []string{"silver hair", "navy jacket"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -346,7 +327,7 @@ func TestGenerateDesignSheetDrawsACharacterWithoutReferenceFromHerDescription(t 
 
 	// alone: no image is attached, the description still goes to the prompt
 	if _, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"akari"}, JobID: "job-akari", Model: "design-model", OutputDir: "gs://bucket/out",
+		CharacterIDs: []string{"mio"}, JobID: "job-mio", Model: "design-model", OutputDir: "gs://bucket/out",
 	}); err != nil {
 		t.Fatalf("GenerateDesignSheet failed: %v", err)
 	}
@@ -355,17 +336,17 @@ func TestGenerateDesignSheetDrawsACharacterWithoutReferenceFromHerDescription(t 
 	}
 	if got := designPrompt.data; len(got.Descriptions) != 1 || !strings.Contains(got.Descriptions[0], "silver hair") ||
 		len(got.Referenced) != 1 || got.Referenced[0] {
-		t.Errorf("prompt data = %+v, want Akari's description with Referenced [false]", got)
+		t.Errorf("prompt data = %+v, want Mio's description with Referenced [false]", got)
 	}
 
-	// with a referenced character: only Metan's image is attached, and the flags say whose it is
+	// with a referenced character: only Riku's image is attached, and the flags say whose it is
 	if _, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"metan", "akari"}, JobID: "job-pair", Model: "design-model", OutputDir: "gs://bucket/out",
+		CharacterIDs: []string{"riku", "mio"}, JobID: "job-pair", Model: "design-model", OutputDir: "gs://bucket/out",
 	}); err != nil {
 		t.Fatalf("GenerateDesignSheet failed: %v", err)
 	}
-	if len(genMock.lastReq.Images) != 1 || genMock.lastReq.Images[0] != "gs://bucket/metan.png" {
-		t.Errorf("Images = %+v, want only Metan's reference", genMock.lastReq.Images)
+	if len(genMock.lastReq.Images) != 1 || genMock.lastReq.Images[0] != "gs://bucket/riku.png" {
+		t.Errorf("Images = %+v, want only Riku's reference", genMock.lastReq.Images)
 	}
 	if got := designPrompt.data.Referenced; len(got) != 2 || !got[0] || got[1] {
 		t.Errorf("Referenced = %v, want [true false]", got)
@@ -377,7 +358,7 @@ func TestGenerateDesignSheetRequiresJobID(t *testing.T) {
 	dr, _, _, _ := newTestRunner(t)
 
 	_, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		OutputDir:    "gs://bucket/out",
 	})
 	if err == nil || !strings.Contains(err.Error(), "job_id") {
@@ -393,11 +374,11 @@ func TestGenerateDesignSheetPrefersAspectMatchedReference(t *testing.T) {
 	t.Parallel()
 
 	cm, err := characterkit.NewCharacters([]comic.Character{{
-		ID:           "tsumugi",
-		Name:         "Tsumugi",
-		ReferenceURL: "gs://bucket/tsumugi.png",
+		ID:           "nagi",
+		Name:         "Nagi",
+		ReferenceURL: "gs://bucket/nagi.png",
 		ReferenceURLs: map[string]string{
-			"3:4": "gs://bucket/tsumugi-3x4.png",
+			"3:4": "gs://bucket/nagi-3x4.png",
 		},
 		VisualCues: []string{"orange hair"},
 	}})
@@ -414,7 +395,7 @@ func TestGenerateDesignSheetPrefersAspectMatchedReference(t *testing.T) {
 	})
 
 	if _, err := dr.GenerateDesignSheet(t.Context(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-1",
 		OutputDir:    "gs://bucket",
 		Model:        "design-model",
@@ -426,7 +407,7 @@ func TestGenerateDesignSheetPrefersAspectMatchedReference(t *testing.T) {
 	if len(gen.lastReq.Images) != 1 {
 		t.Fatalf("Images = %+v, want 1 reference", gen.lastReq.Images)
 	}
-	if got := gen.lastReq.Images[0]; got != "gs://bucket/tsumugi-3x4.png" {
+	if got := gen.lastReq.Images[0]; got != "gs://bucket/nagi-3x4.png" {
 		t.Errorf("ReferenceURL = %q, want the 3:4 reference", got)
 	}
 }
@@ -438,7 +419,7 @@ func TestGenerateDesignSheetSendsNoSeedUnlessAsked(t *testing.T) {
 	dr, genMock, _, _ := newTestRunner(t)
 
 	if _, err := dr.GenerateDesignSheet(context.Background(), nil, ports.DesignSheetRequest{
-		CharacterIDs: []string{"tsumugi"},
+		CharacterIDs: []string{"nagi"},
 		JobID:        "job-1",
 		Model:        "design-model",
 		OutputDir:    "gs://bucket/out",

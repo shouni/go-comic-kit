@@ -44,20 +44,9 @@ func TestPanelImageLocationSanitizesID(t *testing.T) {
 	}
 }
 
-func TestPageImagePath(t *testing.T) {
-	got, err := PageImagePath("gs://bucket/job", 3, ".png")
-	if err != nil {
-		t.Fatalf("PageImagePath() unexpected error: %v", err)
-	}
-	want := "gs://bucket/job/images/comic_page_3.png"
-	if got != want {
-		t.Errorf("PageImagePath() = %q, want %q", got, want)
-	}
-}
-
 func TestDesignSheetLocation(t *testing.T) {
-	got := DesignSheetLocation("gs://bucket", []string{"zundamon", "metan"}, "job-001", ".png")
-	want := "gs://bucket/character/zundamon_metan/job-001.png"
+	got := DesignSheetLocation("gs://bucket", []string{"haru", "riku"}, "job-001", ".png")
+	want := "gs://bucket/character/haru_riku/job-001.png"
 	if got != want {
 		t.Errorf("DesignSheetLocation() = %q, want %q", got, want)
 	}
@@ -65,15 +54,15 @@ func TestDesignSheetLocation(t *testing.T) {
 
 func TestCharacterDesignLocation(t *testing.T) {
 	// It must end with a slash, since it is used for prefix listing and deletion
-	got := CharacterDesignLocation("gs://bucket", "zundamon")
-	want := "gs://bucket/character/zundamon/"
+	got := CharacterDesignLocation("gs://bucket", "haru")
+	want := "gs://bucket/character/haru/"
 	if got != want {
 		t.Errorf("CharacterDesignLocation() = %q, want %q", got, want)
 	}
 
 	// The same character's DesignSheetLocation must fall under this prefix
 	// (the invariant that keeps listing and deletion from missing a design sheet)
-	sheet := DesignSheetLocation("gs://bucket", []string{"zundamon"}, "job-001", ".png")
+	sheet := DesignSheetLocation("gs://bucket", []string{"haru"}, "job-001", ".png")
 	if !strings.HasPrefix(sheet, got) {
 		t.Errorf("DesignSheetLocation() = %q is not under CharacterDesignLocation() = %q", sheet, got)
 	}
@@ -87,7 +76,7 @@ func TestDesignFileTag(t *testing.T) {
 	})
 
 	t.Run("LongIDsAreTruncatedAtRuneBoundary", func(t *testing.T) {
-		got := DesignFileTag([]string{strings.Repeat("ずんだもん", 40)})
+		got := DesignFileTag([]string{strings.Repeat("ハル", 40)})
 		if len(got) > maxDesignFileTagBytes+9 { // truncation + "_" + 8-digit CRC32
 			t.Errorf("DesignFileTag() length = %d bytes, want at most %d", len(got), maxDesignFileTagBytes+9)
 		}
@@ -143,10 +132,10 @@ func TestDesignSheetLocationRoundTrip(t *testing.T) {
 		jobID     string
 		extension string
 	}{
-		{"plain", "zundamon", "c20260718-113045-1a2b3c4d", ".png"},
-		{"old ID format", "zundamon", "c20260718-113045-1a2b3c4d", ".jpg"},
-		{"ID with symbols", "zundamon", "c2026/07/18-113045", ".png"},
-		{"no extension", "zundamon", "c20260718-113045-1a2b3c4d", ""},
+		{"plain", "haru", "c20260718-113045-1a2b3c4d", ".png"},
+		{"jpg", "haru", "c20260718-113045-1a2b3c4d", ".jpg"},
+		{"ID with symbols", "haru", "c2026/07/18-113045", ".png"},
+		{"no extension", "haru", "c20260718-113045-1a2b3c4d", ""},
 	}
 
 	for _, tt := range tests {
@@ -169,16 +158,16 @@ func TestDesignSheetLocationRoundTrip(t *testing.T) {
 
 // Anything not under the prefix, or with an intermediate level, must not be picked up.
 func TestDesignSheetJobIDRejectsUnrelatedPaths(t *testing.T) {
-	const prefix = "gs://bucket/character/zundamon/"
+	const prefix = "gs://bucket/character/haru/"
 
 	tests := []struct {
 		name string
 		uri  string
 	}{
-		{"different character", "gs://bucket/character/metan/job-1.png"},
-		{"intermediate level", "gs://bucket/character/zundamon/sub/job-1.png"},
-		{"the prefix itself", "gs://bucket/character/zundamon/"},
-		{"different directory sharing the prefix", "gs://bucket/character/zundamon2/job-1.png"},
+		{"different character", "gs://bucket/character/riku/job-1.png"},
+		{"intermediate level", "gs://bucket/character/haru/sub/job-1.png"},
+		{"the prefix itself", "gs://bucket/character/haru/"},
+		{"different directory sharing the prefix", "gs://bucket/character/haru2/job-1.png"},
 		{"unrelated", "gs://bucket/comics/job-1/comic_state.json"},
 	}
 

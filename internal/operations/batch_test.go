@@ -80,7 +80,7 @@ func batchState(t *testing.T, panelCount int) *comic.MangaState {
 			Page:         1,
 			VisualAnchor: fmt.Sprintf("scene-%02d", i),
 			Characters: []comic.PanelCharacter{
-				{CharacterID: "zundamon", Prominence: comic.ProminencePrimary},
+				{CharacterID: "haru", Prominence: comic.ProminencePrimary},
 			},
 		})
 	}
@@ -260,7 +260,7 @@ func batchPageState(t *testing.T, pageCount int) *comic.MangaState {
 			Page:         i,
 			VisualAnchor: fmt.Sprintf("page-%02d", i),
 			Characters: []comic.PanelCharacter{
-				{CharacterID: "zundamon", Prominence: comic.ProminencePrimary},
+				{CharacterID: "haru", Prominence: comic.ProminencePrimary},
 			},
 			Generation: &comic.GenerationRecord{ImageURL: fmt.Sprintf("gs://b/panels/p%02d.png", i)},
 		})

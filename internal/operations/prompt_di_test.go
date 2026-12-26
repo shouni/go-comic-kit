@@ -58,8 +58,8 @@ func TestPanelPromptIsInjectable(t *testing.T) {
 	if prompt.data == nil {
 		t.Fatal("BuildPanel was not called")
 	}
-	if got := fmt.Sprint(prompt.data.SubjectIDs); got != "[zundamon metan]" {
-		t.Errorf("SubjectIDs = %s, want attachment order [zundamon metan]", got)
+	if got := fmt.Sprint(prompt.data.SubjectIDs); got != "[haru riku]" {
+		t.Errorf("SubjectIDs = %s, want attachment order [haru riku]", got)
 	}
 	if len(prompt.data.SubjectIDs) != len(gen.lastReq.Images) {
 		t.Errorf("SubjectIDs = %d but %d images were attached; the numbering would not match",
@@ -81,7 +81,7 @@ func TestPagePromptReceivesAttachmentIndexes(t *testing.T) {
 	if prompt.data == nil {
 		t.Fatal("BuildPage was not called")
 	}
-	if prompt.data.CharacterFile["zundamon"] != 1 || prompt.data.CharacterFile["metan"] != 2 {
+	if prompt.data.CharacterFile["haru"] != 1 || prompt.data.CharacterFile["riku"] != 2 {
 		t.Errorf("CharacterFile = %v, want the attachment order", prompt.data.CharacterFile)
 	}
 	if prompt.data.PanelFile["ch01-p01"] != 3 {
