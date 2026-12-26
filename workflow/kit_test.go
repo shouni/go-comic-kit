@@ -35,7 +35,7 @@ func (c *blockingAIClient) Generate(ctx context.Context, _ string, _ string, _ [
 func sameRoster(t *testing.T) *comic.Characters {
 	t.Helper()
 	chars, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", VisualCues: []string{"green hair"}},
+		{ID: "haru", Name: "ハル", VisualCues: []string{"light brown hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters: %v", err)

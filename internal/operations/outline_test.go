@@ -174,7 +174,7 @@ func TestGenerateOutlineEmptyChaptersFails(t *testing.T) {
 	}
 }
 
-func TestGenerateOutlineUsesModelOverride(t *testing.T) {
+func TestGenerateOutlineUsesRequestedModel(t *testing.T) {
 	t.Parallel()
 
 	ai := &fakeContentGenerator{text: outlineJSON}
@@ -182,30 +182,16 @@ func TestGenerateOutlineUsesModelOverride(t *testing.T) {
 
 	if _, err := r.GenerateOutline(context.Background(), ports.OutlineRequest{
 		SourceText: "元文章のテキスト",
-		Model:      "override-model",
+		Model:      "requested-model",
 	}); err != nil {
 		t.Fatalf("GenerateOutline failed: %v", err)
 	}
-	if ai.lastModel != "override-model" {
-		t.Errorf("model = %q, want override-model", ai.lastModel)
+	if ai.lastModel != "requested-model" {
+		t.Errorf("model = %q, want requested-model", ai.lastModel)
 	}
 }
 
-func TestGenerateOutlineEmptyModelOverrideKeepsConfigured(t *testing.T) {
-	t.Parallel()
-
-	ai := &fakeContentGenerator{text: outlineJSON}
-	r := newOutlineRunner(t, ai, nil)
-
-	if _, err := r.GenerateOutline(context.Background(), ports.OutlineRequest{SourceText: "元文章のテキスト", Model: "test-model"}); err != nil {
-		t.Fatalf("GenerateOutline failed: %v", err)
-	}
-	if ai.lastModel != "test-model" {
-		t.Errorf("model = %q, want test-model", ai.lastModel)
-	}
-}
-
-// A call with neither a default nor an override fails with ErrInvalidRequest without
+// A call without a model name fails with ErrInvalidRequest without
 // calling the AI. A request without a model name always fails, so it is returned before
 // sending, in a form that says "the arguments are wrong".
 func TestGenerateOutlineWithoutAnyModelFails(t *testing.T) {
@@ -220,23 +206,5 @@ func TestGenerateOutlineWithoutAnyModelFails(t *testing.T) {
 	}
 	if ai.lastModel != "" || ai.lastPrompt != "" {
 		t.Error("the AI was called without a model name")
-	}
-}
-
-// Even with an empty configuration, generation works when the model is passed per call.
-func TestGenerateOutlineWithOverrideOnly(t *testing.T) {
-	t.Parallel()
-
-	ai := &fakeContentGenerator{text: outlineJSON}
-	r := NewOutlineRunner(&fakeScriptPrompt{}, ai, nil, nil, 0)
-
-	if _, err := r.GenerateOutline(context.Background(), ports.OutlineRequest{
-		SourceText: "text",
-		Model:      "override-model",
-	}); err != nil {
-		t.Fatalf("GenerateOutline failed: %v", err)
-	}
-	if ai.lastModel != "override-model" {
-		t.Errorf("model = %q, want override-model", ai.lastModel)
 	}
 }

@@ -16,8 +16,8 @@ import (
 func newScriptRunner(t *testing.T) *ScriptRunner {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"cue"}},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"cue"}},
+		{ID: "haru", Name: "ハル", ReferenceURL: "gs://b/haru.png", VisualCues: []string{"cue"}},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/riku.png", VisualCues: []string{"cue"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -31,7 +31,7 @@ func twoChapterScript() ports.ScriptRequest {
 	return ports.ScriptRequest{
 		Title:           " Rooftop ",
 		Description:     "two friends",
-		CharacterIDs:    []string{"zundamon", "metan"},
+		CharacterIDs:    []string{"haru", "riku"},
 		Lang:            "ja",
 		AspectRatio:     "3:4",
 		StyleMode:       "cel",
@@ -42,10 +42,10 @@ func twoChapterScript() ports.ScriptRequest {
 					{Height: 3, Panels: []ports.ScriptPanel{{ID: "a1", Shot: "wide", VisualAnchor: "rooftop at dusk"}}},
 					{Height: 2, Panels: []ports.ScriptPanel{
 						{ID: "a2", Width: 6, VisualAnchor: "she waves",
-							Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Position: "right"}},
-							Dialogues:  []comic.DialogueLine{{SpeakerID: "zundamon", Text: " やあ ", Kind: comic.DialogueKindSpeech}, {Text: "  "}}},
+							Characters: []comic.PanelCharacter{{CharacterID: "haru", Position: "right"}},
+							Dialogues:  []comic.DialogueLine{{SpeakerID: "haru", Text: " やあ ", Kind: comic.DialogueKindSpeech}, {Text: "  "}}},
 						{ID: "a3", Width: 4, VisualAnchor: "she turns",
-							Characters: []comic.PanelCharacter{{CharacterID: "metan", Prominence: comic.ProminenceSecondary}}},
+							Characters: []comic.PanelCharacter{{CharacterID: "riku", Prominence: comic.ProminenceSecondary}}},
 					}},
 				}},
 				{Tiers: []ports.ScriptTier{{Panels: []ports.ScriptPanel{{ID: "a4", VisualAnchor: "sky"}}}}},
@@ -128,8 +128,8 @@ func TestChapterScriptRefusesAProvidedScript(t *testing.T) {
 func TestImportScriptDemotesUnknownCharactersLikeAChapterScript(t *testing.T) {
 	t.Parallel()
 	req := twoChapterScript()
-	req.CharacterIDs = []string{"zundamon"}
-	req.Chapters[0].Pages[0].Tiers[1].Panels[1].Dialogues = []comic.DialogueLine{{SpeakerID: "metan", Text: "hi"}}
+	req.CharacterIDs = []string{"haru"}
+	req.Chapters[0].Pages[0].Tiers[1].Panels[1].Dialogues = []comic.DialogueLine{{SpeakerID: "riku", Text: "hi"}}
 	state, err := newScriptRunner(t).ImportScript(context.Background(), req)
 	if err != nil {
 		t.Fatalf("ImportScript: %v", err)
@@ -171,7 +171,7 @@ func TestImportScriptRejectsBadStructure(t *testing.T) {
 		"weights too uneven":   page(tier(ports.ScriptPanel{ID: "a", VisualAnchor: anchor, Width: 9}, ports.ScriptPanel{ID: "b", VisualAnchor: anchor, Width: 2})),
 		"heights too uneven":   page(ports.ScriptTier{Height: 10, Panels: []ports.ScriptPanel{panel("a")}}, ports.ScriptTier{Height: 2, Panels: []ports.ScriptPanel{panel("b")}}),
 		"unknown kind":         page(tier(ports.ScriptPanel{ID: "a", VisualAnchor: anchor, Dialogues: []comic.DialogueLine{{Text: "x", Kind: "whisper"}}})),
-		"unknown prominence":   page(tier(ports.ScriptPanel{ID: "a", VisualAnchor: anchor, Characters: []comic.PanelCharacter{{CharacterID: "metan", Prominence: "star"}}})),
+		"unknown prominence":   page(tier(ports.ScriptPanel{ID: "a", VisualAnchor: anchor, Characters: []comic.PanelCharacter{{CharacterID: "riku", Prominence: "star"}}})),
 		"unknown composition":  {PageComposition: "hybrid", Chapters: page(tier(panel("a"))).Chapters},
 		"unsupported ratio":    {AspectRatio: "7:5", Chapters: page(tier(panel("a"))).Chapters},
 		"undefined cast":       {CharacterIDs: []string{"nobody"}, Chapters: page(tier(panel("a"))).Chapters},
@@ -247,7 +247,7 @@ func (weighWide) PanelWeight(panel, _ *comic.Panel, _ bool) float64 {
 func TestGenerateChapterScriptPlansItsPageLayouts(t *testing.T) {
 	t.Parallel()
 	ai := &fakeContentGenerator{text: chapterJSON}
-	cm, err := characterkit.NewCharacters([]comic.Character{{ID: "zundamon", Name: "z", VisualCues: []string{"c"}}, {ID: "metan", Name: "m", VisualCues: []string{"c"}}})
+	cm, err := characterkit.NewCharacters([]comic.Character{{ID: "haru", Name: "z", VisualCues: []string{"c"}}, {ID: "riku", Name: "m", VisualCues: []string{"c"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

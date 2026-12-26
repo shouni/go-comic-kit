@@ -14,9 +14,9 @@ import (
 func newShotListRunner(t *testing.T) *ShotListRunner {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"cue"}},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"cue"}},
-		{ID: "tsumugi", Name: "つむぎ", ReferenceURL: "gs://b/tsumugi.png", VisualCues: []string{"cue"}},
+		{ID: "haru", Name: "ハル", ReferenceURL: "gs://b/haru.png", VisualCues: []string{"cue"}},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/riku.png", VisualCues: []string{"cue"}},
+		{ID: "nagi", Name: "ナギ", ReferenceURL: "gs://b/nagi.png", VisualCues: []string{"cue"}},
 		{ID: "ritsu", Name: "りつ", ReferenceURL: "gs://b/ritsu.png", VisualCues: []string{"cue"}},
 	})
 	if err != nil {
@@ -31,13 +31,13 @@ func TestImportShotListBuildsOneKeyframeChapter(t *testing.T) {
 
 	state, err := r.ImportShotList(context.Background(), ports.ShotListRequest{
 		Title:        "Night drive",
-		CharacterIDs: []string{"zundamon"},
+		CharacterIDs: []string{"haru"},
 		AspectRatio:  "16:9",
 		StyleMode:    "cel",
 		Lang:         "en",
 		Shots: []ports.Shot{
 			{ID: "c01", Shot: "wide", Setting: "highway at night", VisualAnchor: "city lights streak past",
-				Characters: []comic.PanelCharacter{{CharacterID: "zundamon"}}},
+				Characters: []comic.PanelCharacter{{CharacterID: "haru"}}},
 			{ID: " c02 ", Shot: "close-up", VisualAnchor: "hands on the wheel"},
 		},
 	})
@@ -88,13 +88,13 @@ func TestImportShotListAppliesTheChapterScriptCleanup(t *testing.T) {
 	r := newShotListRunner(t)
 
 	state, err := r.ImportShotList(context.Background(), ports.ShotListRequest{
-		CharacterIDs: []string{"zundamon", "metan", "tsumugi", "ritsu"},
+		CharacterIDs: []string{"haru", "riku", "nagi", "ritsu"},
 		Shots: []ports.Shot{{
 			ID: "crowd", VisualAnchor: "everyone on stage",
 			Characters: []comic.PanelCharacter{
-				{CharacterID: "zundamon", Prominence: comic.ProminenceSecondary},
-				{CharacterID: "metan", Prominence: comic.ProminenceSecondary},
-				{CharacterID: "tsumugi", Prominence: comic.ProminenceSecondary},
+				{CharacterID: "haru", Prominence: comic.ProminenceSecondary},
+				{CharacterID: "riku", Prominence: comic.ProminenceSecondary},
+				{CharacterID: "nagi", Prominence: comic.ProminenceSecondary},
 				{CharacterID: "ritsu", Prominence: comic.ProminencePrimary},
 				{CharacterID: "stranger", Prominence: comic.ProminencePrimary},
 			},
@@ -109,9 +109,9 @@ func TestImportShotListAppliesTheChapterScriptCleanup(t *testing.T) {
 	}
 	want := map[string]string{
 		"ritsu":    comic.ProminencePrimary,    // primaries are kept first
-		"zundamon": comic.ProminenceSecondary,  // then the earliest secondaries
-		"metan":    comic.ProminenceSecondary,  //
-		"tsumugi":  comic.ProminenceBackground, // over the cap of three
+		"haru":     comic.ProminenceSecondary,  // then the earliest secondaries
+		"riku":     comic.ProminenceSecondary,  //
+		"nagi":     comic.ProminenceBackground, // over the cap of three
 		"stranger": comic.ProminenceBackground, // not in the roster
 	}
 	for id, prominence := range want {
@@ -122,8 +122,8 @@ func TestImportShotListAppliesTheChapterScriptCleanup(t *testing.T) {
 
 	// Outside the cast is unknown too, even when the roster defines her.
 	state, err = r.ImportShotList(context.Background(), ports.ShotListRequest{
-		CharacterIDs: []string{"zundamon"},
-		Shots:        []ports.Shot{{ID: "c1", VisualAnchor: "a", Characters: []comic.PanelCharacter{{CharacterID: "metan"}}}},
+		CharacterIDs: []string{"haru"},
+		Shots:        []ports.Shot{{ID: "c1", VisualAnchor: "a", Characters: []comic.PanelCharacter{{CharacterID: "riku"}}}},
 	})
 	if err != nil {
 		t.Fatalf("ImportShotList: %v", err)
@@ -145,7 +145,7 @@ func TestImportShotListRejectsInvalidLists(t *testing.T) {
 		"no visual anchor":   {Shots: []ports.Shot{{ID: "a"}}},
 		"undefined cast":     {CharacterIDs: []string{"nobody"}, Shots: []ports.Shot{{ID: "a", VisualAnchor: anchor}}},
 		"unsupported ratio":  {AspectRatio: "2:1", Shots: []ports.Shot{{ID: "a", VisualAnchor: anchor}}},
-		"unknown prominence": {Shots: []ports.Shot{{ID: "a", VisualAnchor: anchor, Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: "star"}}}}},
+		"unknown prominence": {Shots: []ports.Shot{{ID: "a", VisualAnchor: anchor, Characters: []comic.PanelCharacter{{CharacterID: "haru", Prominence: "star"}}}}},
 	}
 	for name, req := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -187,7 +187,7 @@ func TestKeyframePanelsReachThePromptWithPurposeAndRatio(t *testing.T) {
 	t.Parallel()
 	state, err := newShotListRunner(t).ImportShotList(context.Background(), ports.ShotListRequest{
 		AspectRatio: "16:9",
-		Shots:       []ports.Shot{{ID: "a", VisualAnchor: "a still", Characters: []comic.PanelCharacter{{CharacterID: "zundamon"}}}},
+		Shots:       []ports.Shot{{ID: "a", VisualAnchor: "a still", Characters: []comic.PanelCharacter{{CharacterID: "haru"}}}},
 	})
 	if err != nil {
 		t.Fatalf("ImportShotList: %v", err)

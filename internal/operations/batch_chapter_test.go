@@ -32,7 +32,7 @@ func chapterBatchState() *comic.MangaState {
 				Page:         c.page,
 				VisualAnchor: fmt.Sprintf("%s-scene-%02d", c.chapterID, i),
 				Characters: []comic.PanelCharacter{
-					{CharacterID: "zundamon", Prominence: comic.ProminencePrimary},
+					{CharacterID: "haru", Prominence: comic.ProminencePrimary},
 				},
 			})
 		}

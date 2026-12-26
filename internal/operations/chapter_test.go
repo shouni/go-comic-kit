@@ -18,19 +18,19 @@ const chapterJSON = `{
       "setting": "放課後の音楽室",
       "visual_anchor": "sunset classroom, no speech bubbles, no text",
       "characters": [
-        {"character_id": "zundamon", "prominence": "primary", "emotion": "驚き", "position": "left"},
+        {"character_id": "haru", "prominence": "primary", "emotion": "驚き", "position": "left"},
         {"character_id": "unknown-hero", "prominence": "secondary", "action": "腕を組む"},
         {"character_id": "mob", "prominence": "background"}
       ],
       "dialogues": [
-        {"speaker_id": "zundamon", "text": "なんなのだ！？", "kind": "shout"},
+        {"speaker_id": "haru", "text": "なんなのだ！？", "kind": "shout"},
         {"text": "その日、すべてが変わった", "kind": "narration"}
       ]
     },
     {
       "shot": "close-up",
       "visual_anchor": "silent beat, no text",
-      "characters": [{"character_id": "metan", "prominence": "primary"}],
+      "characters": [{"character_id": "riku", "prominence": "primary"}],
       "dialogues": []
     }
   ]
@@ -52,8 +52,8 @@ func newChapterRunner(t *testing.T, ai *fakeContentGenerator) (*ChapterScriptRun
 	t.Helper()
 	p := &fakeScriptPrompt{}
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/m.png", VisualCues: []string{"purple hair"}},
+		{ID: "haru", Name: "ハル", ReferenceURL: "gs://b/z.png", VisualCues: []string{"light brown hair"}},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/m.png", VisualCues: []string{"black hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -106,7 +106,7 @@ func TestGenerateChapterScriptAssignsIDsAndReplacesPanels(t *testing.T) {
 	if !strings.Contains(p.chapterData.OutlineDigest, "▶ ch01") || !strings.Contains(p.chapterData.OutlineDigest, "ch02") {
 		t.Errorf("OutlineDigest = %q, want the digest with the target marker", p.chapterData.OutlineDigest)
 	}
-	if !strings.Contains(p.chapterData.CharacterRoster, "ずんだもん") {
+	if !strings.Contains(p.chapterData.CharacterRoster, "ハル") {
 		t.Errorf("CharacterRoster = %q, want the character roster", p.chapterData.CharacterRoster)
 	}
 	// Check the structured output options
@@ -140,8 +140,8 @@ func TestGenerateChapterScriptDemotesUnknownCharacters(t *testing.T) {
 	}
 	// Only known characters are referenced
 	ref := state.Panels[0].ReferencedCharacterIDs()
-	if len(ref) != 1 || ref[0] != "zundamon" {
-		t.Errorf("ReferencedCharacterIDs = %v, want [zundamon]", ref)
+	if len(ref) != 1 || ref[0] != "haru" {
+		t.Errorf("ReferencedCharacterIDs = %v, want [haru]", ref)
 	}
 }
 
@@ -172,32 +172,17 @@ func TestGenerateChapterScriptEmptyPanelsFails(t *testing.T) {
 	}
 }
 
-func TestGenerateChapterScriptUsesModelOverride(t *testing.T) {
+func TestGenerateChapterScriptUsesRequestedModel(t *testing.T) {
 	t.Parallel()
 
 	ai := &fakeContentGenerator{text: chapterJSON}
 	r, _ := newChapterRunner(t, ai)
 
 	if _, err := r.GenerateChapterScript(context.Background(), outlineState(), "ch01",
-		ports.ChapterScriptOptions{Model: "override-model"}); err != nil {
+		ports.ChapterScriptOptions{Model: "requested-model"}); err != nil {
 		t.Fatalf("GenerateChapterScript failed: %v", err)
 	}
-	if ai.lastModel != "override-model" {
-		t.Errorf("model = %q, want override-model", ai.lastModel)
-	}
-}
-
-func TestGenerateChapterScriptEmptyModelOverrideKeepsConfigured(t *testing.T) {
-	t.Parallel()
-
-	ai := &fakeContentGenerator{text: chapterJSON}
-	r, _ := newChapterRunner(t, ai)
-
-	if _, err := r.GenerateChapterScript(context.Background(), outlineState(), "ch01",
-		ports.ChapterScriptOptions{Model: "test-model"}); err != nil {
-		t.Fatalf("GenerateChapterScript failed: %v", err)
-	}
-	if ai.lastModel != "test-model" {
-		t.Errorf("model = %q, want test-model", ai.lastModel)
+	if ai.lastModel != "requested-model" {
+		t.Errorf("model = %q, want requested-model", ai.lastModel)
 	}
 }

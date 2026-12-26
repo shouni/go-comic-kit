@@ -27,10 +27,10 @@ func pageTestState() *comic.MangaState {
 				Setting:      "放課後の音楽室",
 				VisualAnchor: "sunset light, dynamic angle",
 				Characters: []comic.PanelCharacter{
-					{CharacterID: "zundamon", Prominence: comic.ProminencePrimary, Emotion: "驚き", Position: "left"},
+					{CharacterID: "haru", Prominence: comic.ProminencePrimary, Emotion: "驚き", Position: "left"},
 				},
 				Dialogues: []comic.DialogueLine{
-					{SpeakerID: "zundamon", Text: "なんなのだ！？", Kind: comic.DialogueKindShout},
+					{SpeakerID: "haru", Text: "なんなのだ！？", Kind: comic.DialogueKindShout},
 					{Text: "その日、すべてが変わった", Kind: comic.DialogueKindNarration},
 				},
 				Generation: &comic.GenerationRecord{ImageURL: "gs://b/panels/p01.png", UsedSeed: 11},
@@ -40,11 +40,11 @@ func pageTestState() *comic.MangaState {
 				ChapterID: "ch01",
 				Page:      1,
 				Characters: []comic.PanelCharacter{
-					{CharacterID: "metan", Prominence: comic.ProminencePrimary, Emotion: "冷静"},
-					{CharacterID: "zundamon", Prominence: comic.ProminenceSecondary},
+					{CharacterID: "riku", Prominence: comic.ProminencePrimary, Emotion: "冷静"},
+					{CharacterID: "haru", Prominence: comic.ProminenceSecondary},
 				},
 				Dialogues: []comic.DialogueLine{
-					{SpeakerID: "metan", Text: "落ち着きなさい。", Kind: comic.DialogueKindSpeech},
+					{SpeakerID: "riku", Text: "落ち着きなさい。", Kind: comic.DialogueKindSpeech},
 				},
 			},
 			{
@@ -52,7 +52,7 @@ func pageTestState() *comic.MangaState {
 				ChapterID: "ch02",
 				Page:      2, // a different page (not a target)
 				Characters: []comic.PanelCharacter{
-					{CharacterID: "zundamon", Prominence: comic.ProminencePrimary},
+					{CharacterID: "haru", Prominence: comic.ProminencePrimary},
 				},
 			},
 		},
@@ -61,10 +61,10 @@ func pageTestState() *comic.MangaState {
 
 func newPageRunner(t *testing.T, prompt ports.PagePrompt) (*PageImageRunner, *mockImageGenerator, *mockWriter) {
 	t.Helper()
-	zundaSeed := int64(10001)
+	haruSeed := int64(10001)
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"green hair"}, Seed: &zundaSeed},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
+		{ID: "haru", Name: "ハル", ReferenceURL: "gs://b/haru.png", VisualCues: []string{"light brown hair"}, Seed: &haruSeed},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/riku.png", VisualCues: []string{"black hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -93,7 +93,7 @@ func TestComposePageBuildsLayoutAndReferences(t *testing.T) {
 		t.Fatalf("ComposePage failed: %v", err)
 	}
 
-	// References: 2 characters (zundamon, metan) + 1 generated panel (p01 only)
+	// References: 2 characters (haru, riku) + 1 generated panel (p01 only)
 	if len(gen.lastReq.Images) != 3 {
 		t.Fatalf("Images = %+v, want 3 references", gen.lastReq.Images)
 	}
@@ -105,8 +105,8 @@ func TestComposePageBuildsLayoutAndReferences(t *testing.T) {
 		t.Fatal("PagePrompt was not called")
 	}
 	// Unless the reference numbers match the attachment order, the model draws from someone else's reference image.
-	if d.CharacterFile["zundamon"] != 1 || d.CharacterFile["metan"] != 2 {
-		t.Errorf("CharacterFile = %v, want zundamon=1 / metan=2 (attachment order)", d.CharacterFile)
+	if d.CharacterFile["haru"] != 1 || d.CharacterFile["riku"] != 2 {
+		t.Errorf("CharacterFile = %v, want haru=1 / riku=2 (attachment order)", d.CharacterFile)
 	}
 	if d.PanelFile["ch01-p01"] != 3 {
 		t.Errorf("PanelFile = %v, want the generated panel at 3", d.PanelFile)
@@ -298,9 +298,9 @@ func TestComposePageSavesWithResponseExtension(t *testing.T) {
 	t.Parallel()
 
 	cm, err := characterkit.NewCharacters([]comic.Character{{
-		ID: "zundamon", Name: "ずんだもん",
-		ReferenceURL: "gs://b/zunda.png",
-		VisualCues:   []string{"green hair"},
+		ID: "haru", Name: "ハル",
+		ReferenceURL: "gs://b/haru.png",
+		VisualCues:   []string{"light brown hair"},
 	}})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -315,7 +315,7 @@ func TestComposePageSavesWithResponseExtension(t *testing.T) {
 	})
 	state := &comic.MangaState{
 		Version: comic.StateSchemaVersion,
-		Panels:  []comic.Panel{{ID: "p01", Page: 1, Characters: panelChars("zundamon")}},
+		Panels:  []comic.Panel{{ID: "p01", Page: 1, Characters: panelChars("haru")}},
 	}
 
 	if _, err := r.ComposePage(t.Context(), state, 1, ports.GenerateOptions{

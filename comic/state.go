@@ -207,7 +207,7 @@ type Panel struct {
 
 // PanelCharacter describes how one character appears in a panel.
 // Relationships between characters (who is doing what to whom) are free text in Action
-// (for example, "grabs Metan by the shoulders and shakes her").
+// (for example, "grabs Riku by the shoulders and shakes her").
 type PanelCharacter struct {
 	CharacterID string `json:"character_id"`
 	Prominence  string `json:"prominence,omitempty"`

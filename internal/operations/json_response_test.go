@@ -26,8 +26,8 @@ const chapterJSONWithRawNewline = "{\n" +
 	"      \"shot\": \"wide\",\n" +
 	"      \"setting\": \"放課後の音楽室\",\n" +
 	"      \"visual_anchor\": \"夕暮れの教室\n窓辺に人影\",\n" +
-	"      \"characters\": [{\"character_id\": \"zundamon\", \"prominence\": \"primary\"}],\n" +
-	"      \"dialogues\": [{\"speaker_id\": \"zundamon\", \"text\": \"待って。\nまだ終わってないのだ\", \"kind\": \"speech\"}]\n" +
+	"      \"characters\": [{\"character_id\": \"haru\", \"prominence\": \"primary\"}],\n" +
+	"      \"dialogues\": [{\"speaker_id\": \"haru\", \"text\": \"待って。\nまだ終わってないのだ\", \"kind\": \"speech\"}]\n" +
 	"    }\n" +
 	"  ]\n" +
 	"}"

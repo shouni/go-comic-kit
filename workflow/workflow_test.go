@@ -52,7 +52,7 @@ func (f *fakeWorkflowWriter) Write(_ context.Context, _ string, _ io.Reader, _ .
 func validArgs(t *testing.T) Args {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
+		{ID: "haru", Name: "ハル", ReferenceURL: "gs://b/z.png", VisualCues: []string{"light brown hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)

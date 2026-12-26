@@ -20,7 +20,7 @@ import (
 func workCast(t *testing.T) *comic.Characters {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
+		{ID: "haru", Name: "ハル", ReferenceURL: "gs://b/z.png", VisualCues: []string{"light brown hair"}},
 		{ID: "sora", Name: "Sora", ReferenceURL: "gs://b/a.png", VisualCues: []string{"short silver hair"}},
 		{ID: "umi", Name: "Umi", ReferenceURL: "gs://b/h.png", VisualCues: []string{"long navy hair"}},
 	})
@@ -60,7 +60,7 @@ func TestGenerateOutlineRecordsTheWorkChoices(t *testing.T) {
 	if !strings.Contains(roster, "id: sora") || !strings.Contains(roster, "id: umi") {
 		t.Errorf("roster misses the cast:\n%s", roster)
 	}
-	if strings.Contains(roster, "zundamon") {
+	if strings.Contains(roster, "haru") {
 		t.Errorf("roster lists a character outside the cast:\n%s", roster)
 	}
 }
@@ -78,7 +78,7 @@ func TestGenerateOutlineWithoutACastListsEveryone(t *testing.T) {
 	if state.Cast != nil || state.Lang != "" || state.AspectRatio != "" {
 		t.Errorf("state records choices nobody made: cast=%v lang=%q ratio=%q", state.Cast, state.Lang, state.AspectRatio)
 	}
-	for _, id := range []string{"zundamon", "sora", "umi"} {
+	for _, id := range []string{"haru", "sora", "umi"} {
 		if !strings.Contains(p.outlineData.CharacterRoster, "id: "+id) {
 			t.Errorf("roster misses %s:\n%s", id, p.outlineData.CharacterRoster)
 		}
@@ -115,12 +115,12 @@ const castChapterJSON = `{
       "visual_anchor": "empty street before dawn",
       "characters": [
         {"character_id": "sora", "prominence": "primary"},
-        {"character_id": "zundamon", "prominence": "secondary"}
+        {"character_id": "haru", "prominence": "secondary"}
       ],
       "dialogues": [
         {"speaker_id": "sora", "text": "まだ、歌える", "kind": "speech"},
-        {"speaker_id": "zundamon", "text": "なのだ", "kind": "speech"},
-        {"speaker_id": "zundamon", "text": "夜明けまで歌うよ", "kind": "lyric"},
+        {"speaker_id": "haru", "text": "なのだ", "kind": "speech"},
+        {"speaker_id": "haru", "text": "夜明けまで歌うよ", "kind": "lyric"},
         {"text": "声が届くまで", "kind": "lyric"}
       ]
     },
@@ -143,7 +143,7 @@ func TestChapterScriptKeepsTheWorkToItsCast(t *testing.T) {
 		t.Fatalf("GenerateChapterScript failed: %v", err)
 	}
 
-	if strings.Contains(p.chapterData.CharacterRoster, "zundamon") {
+	if strings.Contains(p.chapterData.CharacterRoster, "haru") {
 		t.Errorf("roster lists a character outside the cast:\n%s", p.chapterData.CharacterRoster)
 	}
 	if p.chapterData.Lang != "en" {

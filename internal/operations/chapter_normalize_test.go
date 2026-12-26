@@ -20,19 +20,19 @@ const normalizeChapterJSON = `{
   "panels": [
     {
       "visual_anchor": "unknown speaker",
-      "characters": [{"character_id": "zundamon", "prominence": "primary"}],
+      "characters": [{"character_id": "haru", "prominence": "primary"}],
       "dialogues": [
         {"speaker_id": "unknown-speaker", "text": "誰なのだ", "kind": "speech"},
-        {"speaker_id": "  metan  ", "text": "  前後に空白  ", "kind": "speech"},
-        {"speaker_id": "zundamon", "text": "   ", "kind": "speech"}
+        {"speaker_id": "  riku  ", "text": "  前後に空白  ", "kind": "speech"},
+        {"speaker_id": "haru", "text": "   ", "kind": "speech"}
       ]
     },
     {
       "visual_anchor": "too many referenced characters",
       "characters": [
-        {"character_id": "metan", "prominence": "secondary"},
-        {"character_id": "zundamon", "prominence": "primary"},
-        {"character_id": "tsumugi", "prominence": "secondary"},
+        {"character_id": "riku", "prominence": "secondary"},
+        {"character_id": "haru", "prominence": "primary"},
+        {"character_id": "nagi", "prominence": "secondary"},
         {"character_id": "hau", "prominence": "secondary"},
         {"character_id": "ritsu", "prominence": "primary"}
       ],
@@ -86,8 +86,8 @@ func TestGenerateChapterScriptNormalizesDialogues(t *testing.T) {
 	}
 
 	// A known speaker is kept as is, with surrounding whitespace trimmed
-	if lines[1].SpeakerID != "metan" {
-		t.Errorf("SpeakerID = %q, want %q", lines[1].SpeakerID, "metan")
+	if lines[1].SpeakerID != "riku" {
+		t.Errorf("SpeakerID = %q, want %q", lines[1].SpeakerID, "riku")
 	}
 	if lines[1].Text != "前後に空白" {
 		t.Errorf("Text = %q, want trimmed", lines[1].Text)
@@ -101,7 +101,7 @@ func TestGenerateChapterScriptCapsReferencedCharacters(t *testing.T) {
 	t.Parallel()
 
 	r := newChapterRunnerWithCast(t, &fakeContentGenerator{text: normalizeChapterJSON},
-		"zundamon", "metan", "tsumugi", "hau", "ritsu")
+		"haru", "riku", "nagi", "hau", "ritsu")
 	state, err := r.GenerateChapterScript(context.Background(), outlineState(), "ch01", ports.ChapterScriptOptions{Model: "test-model"})
 	if err != nil {
 		t.Fatalf("GenerateChapterScript failed: %v", err)
@@ -117,7 +117,7 @@ func TestGenerateChapterScriptCapsReferencedCharacters(t *testing.T) {
 	for i, pc := range panel.Characters {
 		order[i] = pc.CharacterID
 	}
-	want := []string{"metan", "zundamon", "tsumugi", "hau", "ritsu"}
+	want := []string{"riku", "haru", "nagi", "hau", "ritsu"}
 	for i := range want {
 		if order[i] != want[i] {
 			t.Fatalf("Characters order = %v, want %v", order, want)
@@ -125,17 +125,17 @@ func TestGenerateChapterScriptCapsReferencedCharacters(t *testing.T) {
 	}
 
 	// primary is kept first, and the overflowing secondary drops to background.
-	// (zundamon/ritsu are known primaries; metan is a known secondary that appears first)
+	// (haru/ritsu are known primaries; riku is a known secondary that appears first)
 	prominence := make(map[string]string, len(panel.Characters))
 	for _, pc := range panel.Characters {
 		prominence[pc.CharacterID] = pc.Prominence
 	}
-	for _, id := range []string{"zundamon", "ritsu"} {
+	for _, id := range []string{"haru", "ritsu"} {
 		if prominence[id] == comic.ProminenceBackground {
 			t.Errorf("%s was demoted to background (primary should be kept first)", id)
 		}
 	}
-	for _, id := range []string{"tsumugi", "hau"} {
+	for _, id := range []string{"nagi", "hau"} {
 		if prominence[id] != comic.ProminenceBackground {
 			t.Errorf("%s = %q, want background (over the limit)", id, prominence[id])
 		}
