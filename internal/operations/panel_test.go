@@ -64,7 +64,6 @@ func newPanelRunner(t *testing.T, prompt ports.PanelPrompt) (*PanelImageRunner, 
 			},
 			VisualCues: []string{"green hair"},
 			Seed:       &zundaSeed,
-			IsDefault:  true,
 		},
 		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
 	})

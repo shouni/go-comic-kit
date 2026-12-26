@@ -66,8 +66,8 @@ github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 h1:GFCKgm
 github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10/go.mod h1:t/avpk3KcrXxUnYOhZhMXJlSEyie6gQbtLq5NM3loB8=
 github.com/shouni/genai-kit v1.12.1 h1:Sr/SZ5Et7Mkuo5gSf92ZF8mzBEIEqbF2gY0v/f/h2HM=
 github.com/shouni/genai-kit v1.12.1/go.mod h1:mtmMnoT5+gVhNFcVt9oDyglKPaUEKtMFPVX6rN4tyf8=
-github.com/shouni/go-character-kit v1.6.1 h1:HYsLXeMluAazZGuK4HhPkUoX8wNZGbORKEzpBdu4z+Y=
-github.com/shouni/go-character-kit v1.6.1/go.mod h1:y0xe3U+Jk1zF4t1+KbxQ/ADgbMbzcDyhfj47NRSOpYE=
+github.com/shouni/go-character-kit v1.7.0 h1:H00/GstxC77vKgr6RMYxDoKR8QhZem2SueP4Fzz6Y18=
+github.com/shouni/go-character-kit v1.7.0/go.mod h1:y0xe3U+Jk1zF4t1+KbxQ/ADgbMbzcDyhfj47NRSOpYE=
 github.com/shouni/go-remote-io v1.15.2 h1:xOAPk87teaz36++dxrNtuAdatXCr8uDcNzGeBgM+dq0=
 github.com/shouni/go-remote-io v1.15.2/go.mod h1:N3PTP4eor1klJr/PJ9raBLch8+o2iU/p3DlUk/klKl4=
 github.com/spiffe/go-spiffe/v2 v2.9.0 h1:g5qTg3qIP1HXV+GzuyEfSJFVxUCpEP5Ui1OINVJHPB4=

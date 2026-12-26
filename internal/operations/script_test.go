@@ -16,7 +16,7 @@ import (
 func newScriptRunner(t *testing.T) *ScriptRunner {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"cue"}, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"cue"}},
 		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"cue"}},
 	})
 	if err != nil {
@@ -247,7 +247,7 @@ func (weighWide) PanelWeight(panel, _ *comic.Panel, _ bool) float64 {
 func TestGenerateChapterScriptPlansItsPageLayouts(t *testing.T) {
 	t.Parallel()
 	ai := &fakeContentGenerator{text: chapterJSON}
-	cm, err := characterkit.NewCharacters([]comic.Character{{ID: "zundamon", Name: "z", VisualCues: []string{"c"}, IsDefault: true}, {ID: "metan", Name: "m", VisualCues: []string{"c"}}})
+	cm, err := characterkit.NewCharacters([]comic.Character{{ID: "zundamon", Name: "z", VisualCues: []string{"c"}}, {ID: "metan", Name: "m", VisualCues: []string{"c"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

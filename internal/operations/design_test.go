@@ -56,7 +56,6 @@ func newTestRunner(t *testing.T) (*DesignSheetRunner, *mockDesignGenerator, *moc
 			Name:         "Tsumugi",
 			ReferenceURL: "gs://bucket/tsumugi.png",
 			VisualCues:   []string{"orange hair", "yellow cardigan"},
-			IsDefault:    true,
 		},
 		{
 			ID:           "metan",
@@ -401,7 +400,6 @@ func TestGenerateDesignSheetPrefersAspectMatchedReference(t *testing.T) {
 			"3:4": "gs://bucket/tsumugi-3x4.png",
 		},
 		VisualCues: []string{"orange hair"},
-		IsDefault:  true,
 	}})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
