@@ -112,7 +112,7 @@ state, _ := ops.Outline.GenerateOutline(ctx, ports.OutlineRequest{
 state.ID = workID // 作品IDはキットが設定しないため、アプリ側で採番して設定する
 state, _ = ops.ChapterScript.GenerateChapterScript(ctx, state, "ch01", ports.ChapterScriptOptions{Model: textModel})
 state, _ = ops.DesignSheet.GenerateDesignSheet(ctx, state, ports.DesignSheetRequest{
-	CharacterIDs: []string{"zundamon"}, JobID: jobID, OutputDir: outDir, Model: imageModel,
+	CharacterIDs: []string{"haru"}, JobID: jobID, OutputDir: outDir, Model: imageModel,
 })
 state, _ = ops.Panel.GeneratePanel(ctx, state, "ch01-p01", ports.GenerateOptions{OutputDir: outDir, Model: imageModel})
 state, _ = ops.Page.ComposePage(ctx, state, 1, ports.GenerateOptions{OutputDir: outDir, Model: imageModel})

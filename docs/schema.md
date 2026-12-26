@@ -70,7 +70,7 @@ type PanelCharacter struct {
 	CharacterID string
 	Prominence  string // "primary" | "secondary" | "background"
 	Emotion     string
-	Action      string // relationships go here as free text (e.g. "grabs Metan by the shoulders and shakes her")
+	Action      string // relationships go here as free text (e.g. "grabs Riku by the shoulders and shakes her")
 	Position    string
 }
 
