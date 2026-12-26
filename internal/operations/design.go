@@ -89,6 +89,7 @@ func (dr *DesignSheetRunner) GenerateDesignSheet(ctx context.Context, state *com
 		Descriptions: descriptions,
 		Referenced:   referenced,
 		Layout:       req.Layout,
+		Expressions:  req.Expressions,
 		StyleMode:    req.StyleMode,
 	})
 	if err != nil {

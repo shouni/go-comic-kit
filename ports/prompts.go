@@ -70,6 +70,9 @@ type DesignSheetPromptData struct {
 	// Layout set to DesignLayoutSingleView means a single-pose layout; an empty string
 	// means a three-view turnaround.
 	Layout string
+	// Expressions are the faces the caller asked for (DesignSheetRequest.Expressions). Empty
+	// means unspecified. An implementation whose layout draws no expressions may ignore them.
+	Expressions []string
 	// StyleMode is the art style mode the caller specified (DesignSheetRequest.StyleMode).
 	// An empty string means unspecified, and the implementation's default applies. The
 	// kit does not interpret it.
