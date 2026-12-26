@@ -20,7 +20,7 @@ import (
 func workCast(t *testing.T) *comic.Characters {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
 		{ID: "sora", Name: "Sora", ReferenceURL: "gs://b/a.png", VisualCues: []string{"short silver hair"}},
 		{ID: "umi", Name: "Umi", ReferenceURL: "gs://b/h.png", VisualCues: []string{"long navy hair"}},
 	})
@@ -225,7 +225,7 @@ func sheetPanelRunner(t *testing.T, prompt ports.PanelPrompt) (*PanelImageRunner
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
 		{
-			ID: "sora", Name: "Sora", ReferenceURL: "gs://b/a.png", VisualCues: []string{"short silver hair"}, IsDefault: true,
+			ID: "sora", Name: "Sora", ReferenceURL: "gs://b/a.png", VisualCues: []string{"short silver hair"},
 			Sheets: map[string]string{
 				characterkit.SheetExpressions: "gs://b/a-face.png",
 				characterkit.SheetOutfit:      "gs://b/a-outfit.png",

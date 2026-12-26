@@ -102,7 +102,7 @@ func TestChapterScriptLogsCarryCallerContext(t *testing.T) {
 	logged := captureCorrelatedLogs(t)
 
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "c1", Name: "一号", ReferenceURL: "gs://b/1.png", VisualCues: []string{"cue1"}, IsDefault: true},
+		{ID: "c1", Name: "一号", ReferenceURL: "gs://b/1.png", VisualCues: []string{"cue1"}},
 		{ID: "c2", Name: "二号", ReferenceURL: "gs://b/2.png", VisualCues: []string{"cue2"}},
 		{ID: "c3", Name: "三号", ReferenceURL: "gs://b/3.png", VisualCues: []string{"cue3"}},
 		{ID: "c4", Name: "四号", ReferenceURL: "gs://b/4.png", VisualCues: []string{"cue4"}},

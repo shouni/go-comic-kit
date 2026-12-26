@@ -63,7 +63,7 @@ func newPageRunner(t *testing.T, prompt ports.PagePrompt) (*PageImageRunner, *mo
 	t.Helper()
 	zundaSeed := int64(10001)
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"green hair"}, Seed: &zundaSeed, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"green hair"}, Seed: &zundaSeed},
 		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
 	})
 	if err != nil {
@@ -228,7 +228,6 @@ func TestComposePageCapsCharacterReferences(t *testing.T) {
 			VisualCues:   []string{id + " hair"},
 		})
 	}
-	defs[0].IsDefault = true
 	cm, err := characterkit.NewCharacters(defs)
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -302,7 +301,6 @@ func TestComposePageSavesWithResponseExtension(t *testing.T) {
 		ID: "zundamon", Name: "ずんだもん",
 		ReferenceURL: "gs://b/zunda.png",
 		VisualCues:   []string{"green hair"},
-		IsDefault:    true,
 	}})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
