@@ -179,7 +179,8 @@ func (pr *PanelImageRunner) GenerateAllPanels(ctx context.Context, state *comic.
 			}
 			return record, nil
 		},
-		apply: func(index int, record *comic.GenerationRecord) { state.Panels[index].Generation = record },
+		apply:      func(index int, record *comic.GenerationRecord) { state.Panels[index].Generation = record },
+		onRecorded: opts.OnRecorded,
 	})
 }
 

@@ -373,6 +373,16 @@ type BatchOptions struct {
 	// ErrNotFound (a silent zero-item success would hide that nothing happened when
 	// something was meant to).
 	ChapterID string
+	// OnRecorded, when set, is called after each success is recorded on the state, so the
+	// caller can save its progress. Without it, a process that dies before the batch ends
+	// loses every record, and the next run draws and pays for those images again.
+	//
+	// Calls come one at a time, on the goroutine that called the batch, and never hold up
+	// the images being generated. The state is the one passed to the batch: read it (save
+	// it), but do not change it, as other targets are still being drawn from it. A failed
+	// save is the caller's to log: the batch goes on, and the next call carries everything
+	// recorded so far. ctx is the batch's, so it may already be cancelled.
+	OnRecorded func(ctx context.Context, state *comic.MangaState)
 }
 
 // Operations holds every assembled operation (built and returned by workflow.New).

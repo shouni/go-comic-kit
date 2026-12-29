@@ -209,18 +209,19 @@ func TestRunBatchStopsStartingAfterCancel(t *testing.T) {
 	defer cancel()
 
 	var calls atomic.Int32
-	results, errs := runBatch(ctx, 1, []int{0, 1, 2, 3}, func(_ context.Context, index int) (int, error) {
+	results := map[int]int{}
+	errs := runBatch(ctx, 1, []int{0, 1, 2, 3}, func(_ context.Context, index int) (int, error) {
 		calls.Add(1)
 		if index == 1 {
 			cancel() // the job is cut off while the 2nd item is generating
 		}
 		return index + 10, nil
-	})
+	}, func(target, result int) { results[target] = result })
 
 	if got := calls.Load(); got != 2 {
 		t.Errorf("render calls = %d, want 2 (nothing starts after the cutoff)", got)
 	}
-	if results[0] != 10 || results[1] != 11 {
+	if len(results) != 2 || results[0] != 10 || results[1] != 11 {
 		t.Errorf("results = %v, want the 2 finished results kept", results)
 	}
 	for _, i := range []int{2, 3} {

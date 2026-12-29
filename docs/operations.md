@@ -43,6 +43,19 @@ Output to HTML, Markdown and the like is not part of the kit. Viewing and distri
 
 Batch generation (`ops.Panel.GenerateAllPanels` / `ops.Page.ComposeAllPages`) returns **both the state with the successes recorded and an error** even when some items fail. Image generation is expensive, so after saving the state, calling again with `BatchOptions{SkipGenerated: true}` redoes only what is missing.
 
+That covers a failure, not a process that dies before the batch returns. To survive that too, save from `BatchOptions.OnRecorded`, which is called after each success is recorded: at worst the images still being drawn are lost. Calls come one at a time, so a full overwrite of the state never puts an older one on top. The kit neither saves nor reacts to a failed save; log it and let the batch go on, since the next call carries everything recorded so far. Keep the save after the batch as well.
+
+```go
+state, err := ops.Panel.GenerateAllPanels(ctx, state, ports.BatchOptions{
+	OutputDir: outDir, Model: imageModel, SkipGenerated: true,
+	OnRecorded: func(ctx context.Context, state *comic.MangaState) {
+		if _, err := store.Save(ctx, writer, state, outDir); err != nil {
+			slog.WarnContext(ctx, "saving batch progress failed", "error", err)
+		}
+	},
+})
+```
+
 Batch generation is another method on the same Runner as the single-item one (it is not split into a separate interface). It runs with `MaxConcurrency` parallelism, so the injected `ports.PanelPrompt` / `ports.PagePrompt` and the `AIClient` implementation must be safe for concurrent calls.
 
 ## 🚨 Error classification
