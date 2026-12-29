@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -117,7 +118,13 @@ func (pg *PageImageRunner) renderPage(ctx context.Context, state *comic.MangaSta
 		return pg.layPage(ctx, state, page, panels, opts, aspectRatio, imageSize)
 	}
 
-	existing := state.PageArtifactByNumber(page)
+	// Only an edit starts from the page's previous image. A batch never edits, and records
+	// finished pages on state.Pages while others render, so reading it here regardless
+	// would be a data race.
+	var existing *comic.PageArtifact
+	if opts.EditPrompt != "" {
+		existing = state.PageArtifactByNumber(page)
+	}
 	// Only a seed the caller asked for is sent (see "Seeds are sent only when asked for" in CLAUDE.md).
 	seed := opts.Seed
 
@@ -211,7 +218,14 @@ func (pg *PageImageRunner) ComposeAllPages(ctx context.Context, state *comic.Man
 			}
 			return artifact, nil
 		},
-		apply: func(_ int, artifact *comic.PageArtifact) { state.SetPageArtifact(*artifact) },
+		apply: func(_ int, artifact *comic.PageArtifact) {
+			state.SetPageArtifact(*artifact)
+			// Pages finish in any order; the record stays in page order.
+			slices.SortStableFunc(state.Pages, func(a, b comic.PageArtifact) int {
+				return cmp.Compare(a.PageNumber, b.PageNumber)
+			})
+		},
+		onRecorded: opts.OnRecorded,
 	})
 }
 
